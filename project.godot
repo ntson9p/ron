@@ -1,0 +1,35 @@
+; Farwater — orthographic RTS
+config_version=5
+
+[application]
+
+config/name="Farwater"
+run/main_scene="res://Battle.tscn"
+config/features=PackedStringArray("4.7", "C#", "GL Compatibility")
+config/icon="res://assets/crest.svg"
+boot_splash/bg_color=Color(0.035, 0.078, 0.094, 1)
+boot_splash/show_image=false
+
+[display]
+
+window/size/viewport_width=1366
+window/size/viewport_height=768
+window/size/resizable=true
+window/stretch/mode="canvas_items"
+window/stretch/aspect="expand"
+window/vsync/vsync_mode=0
+
+[dotnet]
+
+project/assembly_name="Farwater"
+
+[physics]
+
+common/physics_ticks_per_second=30
+
+[rendering]
+
+renderer/rendering_method="gl_compatibility"
+renderer/rendering_method.mobile="gl_compatibility"
+environment/defaults/default_clear_color=Color(0.18,0.31,0.26,1)
+textures/default_filters/use_nearest_mipmap_filter=false

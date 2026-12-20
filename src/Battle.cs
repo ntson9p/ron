@@ -1,0 +1,219 @@
+using Godot;
+using System;
+using System.Linq;
+using static System.MathF;
+namespace Farwater;
+
+internal partial class Battle : Node3D
+{
+    Camera3D camera;
+    Hud hud;
+    Vector2 focus, pan, mouse, dragFrom;
+    Vector2 screen => GetViewport().GetVisibleRect().Size;
+    float size = 58, targetSize = 58;
+    float orderScale => screen.Y / size;
+    float pace = 1, carry, toastTime;
+    bool paused, dragging, panning, help, stats, economy, cinema;
+    string toast = "";
+    Fighter follow;
+    int currentFps;
+    const float Step = 1f / 30;
+    public override void _Ready()
+    {
+        Engine.MaxFps = 60;
+        camera = new Camera3D { Projection = Camera3D.ProjectionType.Orthogonal, Size = size, Current = true, Near = .1f, Far = 340 };
+        AddChild(camera);
+        MakeForces(); Landscape(); CreateView();
+        hud = new Hud { Game = this, MouseFilter = Control.MouseFilterEnum.Ignore };
+        var layer = new CanvasLayer(); AddChild(layer); layer.AddChild(hud); hud.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
+        ResetBattle(); InitDiagnostics();
+    }
+    void Message(string s) { toast = s; toastTime = 2.4f; }
+    void PositionCamera()
+    {
+        var half = screen / (2 * orderScale); half.Y /= Sin(Tilt);
+        var range = new Vector2(Max(0, 86 - half.X), Max(0, 86 - half.Y));
+        focus = focus.Clamp(-range, range);
+        camera.Size = size;
+        camera.Transform = new(ScreenPlane, new Vector3(focus.X, 1, focus.Y) + ScreenPlane.Z * 151);
+    }
+    Vector2 Project(Vector3 p) => screen * .5f + new Vector2(p.X - focus.X, (p.Z - focus.Y) * Sin(Tilt) - (p.Y - 1) * Cos(Tilt)) * orderScale;
+    Vector2 Delta(Vector2 p) => new(p.X / orderScale, p.Y / (orderScale * Sin(Tilt)));
+    Vector2 World(Vector2 p)
+    {
+        var flat = focus + Delta(p - screen * .5f);
+        var w = flat;
+        for (int i = 0; i < 3; i++) w.Y = flat.Y + (Ground(w).Y - 1) / Tan(Tilt);
+        return w.Clamp(new Vector2(-82, -82), new Vector2(82, 82));
+    }
+    void PanAndZoom(float dt)
+    {
+        if (!testing && !help)
+        {
+            var move = new Vector2((Input.IsKeyPressed(Key.D) || Input.IsKeyPressed(Key.Right) ? 1 : 0) - (Input.IsKeyPressed(Key.A) || Input.IsKeyPressed(Key.Left) ? 1 : 0),
+                (Input.IsKeyPressed(Key.S) || Input.IsKeyPressed(Key.Down) ? 1 : 0) - (Input.IsKeyPressed(Key.W) || Input.IsKeyPressed(Key.Up) ? 1 : 0));
+            if (move != Vector2.Zero) follow = null;
+            pan = pan.Lerp(move.Normalized() * size * .81f, 1 - Exp(-15 * dt));
+            focus += pan * dt;
+        }
+        if (follow is { Alive: true }) focus = focus.Lerp(follow.Point, 1 - Exp(-5 * dt));
+        else follow = null;
+        float limit = Min(86, 170 * screen.Y / screen.X);
+        targetSize = Mathf.Clamp(targetSize, 16, Max(limit, 16));
+        var before = World(mouse);
+        size = Mathf.Lerp(size, targetSize, 1 - Exp(-14 * dt));
+        if (follow == null && mouse != Vector2.Zero && !dragging && !panning) focus += before - World(mouse);
+        PositionCamera();
+    }
+    void Deselect() { foreach (var u in chosen) u.Selected = false; chosen.Clear(); }
+    void Select(Fighter u)
+    {
+        if (u.Team != 0 || u.Selected || !u.Alive) return;
+        chosen.Add(u); u.Selected = true;
+    }
+    void SelectKind(int kind)
+    {
+        Deselect(); foreach (var a in units) if (a.Kind == kind) Select(a);
+        Message(chosen.Count + "  /  " + new[] { "Rifles", "Armour", "Air wing" }[kind]);
+    }
+    Fighter Pick(Vector2 p, int side)
+    {
+        float closest = float.MaxValue; Fighter picked = null;
+        foreach (var a in units)
+        {
+            if (!a.Alive || a.Team != side || side == 1 && !Seen(a.Point)) continue;
+            float r = Max(10, orderScale * (a.Kind == 0 ? .81f : 1.88f));
+            float d = p.DistanceSquaredTo(Project(a.Pos + Vector3.Up * (a.Kind == 2 ? 0 : .76f)));
+            if (d < r * r && d < closest) { closest = d; picked = a; }
+        }
+        return picked;
+    }
+    Site PickSite(Vector2 p)
+    {
+        foreach (var b in sites)
+        {
+            if (b.Down || !Seen(b.Pos)) continue;
+            if ((p - Project(Ground(b.Pos) + Vector3.Up * 2.1f)).Length() < orderScale * (b.Kind == 0 ? 3 : 5)) return b;
+        }
+        return null;
+    }
+    void BoxSelect(Rect2 zone, bool append)
+    {
+        if (!append) Deselect();
+        if (zone.Size.Length() < 6)
+        {
+            var a = Pick(mouse, 0);
+            if (a != null) Select(a);
+        }
+        else foreach (var a in units) if (zone.HasPoint(Project(a.Pos + Vector3.Up * .7f))) Select(a);
+    }
+    void Speed() { pace = pace >= 2 ? .5f : pace * 2; paused = false; }
+    void FlyCam()
+    {
+        if (follow != null) { follow = null; targetSize = 58; return; }
+        follow = units.FirstOrDefault(a => a.Kind == 2 && a.Alive && a.Team == 0); targetSize = 28;
+    }
+    void SetQuality()
+    {
+        economy = !economy;
+        foreach (var v in variants) v.batch.Node.Multimesh.Mesh = economy ? v.light : v.detail;
+        groundTufts.Node.Visible = !economy;
+        Message(economy ? "Economy   /   lighter meshes" : "Native   /   full detail");
+    }
+    void Action(Key key)
+    {
+        if (key == Key.H || key == Key.F1) { help = !help; return; }
+        if (key == Key.Escape) { if (help) help = false; else if (cinema) cinema = false; else { follow = null; Deselect(); } return; }
+        if (help) return;
+        switch (key)
+        {
+            case Key.Space: paused = !paused; break;
+            case Key.Tab: Speed(); break;
+            case Key.F: ToggleFog(); break;
+            case Key.C: FlyCam(); break;
+            case Key.P: stats = !stats; break;
+            case Key.E: SetQuality(); break;
+            case Key.V: Volley(); break;
+            case Key.F11:
+                var win = GetWindow();
+                win.Mode = win.Mode == Window.ModeEnum.Fullscreen ? Window.ModeEnum.Windowed : Window.ModeEnum.Fullscreen;
+                break;
+            case Key.F2: cinema = !cinema; break;
+            case Key.R: ResetBattle(); break;
+            case Key.X: Halt(); break;
+            case Key.Key1: SelectKind(0); break;
+            case Key.Key2: SelectKind(1); break;
+            case Key.Key3: SelectKind(2); break;
+            case Key.Home: focus = Vector2.Zero; follow = null; targetSize = 58; break;
+            case Key.B:
+                var b = PickSite(mouse) ?? sites.FirstOrDefault(t => !t.Down && t.Team == 1 && Seen(t.Pos));
+                if (b != null) Wreck(b); break;
+        }
+    }
+    bool mapDrag;
+    void OnChart(Vector2 p, bool order)
+    {
+        var rect = hud.Chart;
+        var dest = ((p - rect.Position) / rect.Size - Vector2.One * .5f) * 176;
+        if (order) Issue(dest); else { focus = dest; follow = null; PositionCamera(); }
+    }
+    public override void _Input(InputEvent ev)
+    {
+        if (!testing && hud != null) PlayerInput(ev);
+    }
+    void PlayerInput(InputEvent ev)
+    {
+        if (ev is InputEventKey k && k.Pressed && !k.Echo) Action(k.Keycode);
+        if (ev is InputEventMouseMotion motion)
+        {
+            mouse = motion.Position;
+            if (panning) { focus -= Delta(motion.Relative); follow = null; }
+            if (mapDrag) OnChart(mouse, false);
+        }
+        if (ev is not InputEventMouseButton mb) return;
+        mouse = mb.Position;
+        if (mb.ButtonIndex == MouseButton.Middle) { panning = mb.Pressed; return; }
+        if (!mb.Pressed && mb.ButtonIndex == MouseButton.Left)
+        {
+            if (dragging) BoxSelect(new Rect2(dragFrom, mouse - dragFrom).Abs(), mb.ShiftPressed);
+            dragging = mapDrag = false; return;
+        }
+        if (!mb.Pressed) return;
+        if (help) { help = false; return; }
+        if (!cinema && mb.ButtonIndex == MouseButton.Left && hud.Press(mouse)) return;
+        if (!cinema && hud.Chart.HasPoint(mouse) && (mb.ButtonIndex == MouseButton.Right || mb.ButtonIndex == MouseButton.Left))
+        {
+            mapDrag = mb.ButtonIndex == MouseButton.Left; OnChart(mouse, !mapDrag); return;
+        }
+        switch (mb.ButtonIndex)
+        {
+            case MouseButton.WheelUp: targetSize *= .87f; break;
+            case MouseButton.WheelDown: targetSize /= .87f; break;
+            case MouseButton.Left: dragging = true; dragFrom = mouse; break;
+            case MouseButton.Right:
+                var enemy = Pick(mouse, 1); var site = PickSite(mouse);
+                if (site != null && site.Team == 0) site = null;
+                Issue(enemy?.Point ?? site?.Pos ?? World(mouse), enemy, enemy == null ? site : null); break;
+        }
+    }
+    public override void _Process(double delta)
+    {
+        float dt = Min((float)delta, .13f);
+        Measure();
+        if (testing)
+        {
+            try { CheckFrame(ref dt); }
+            catch (Exception e) { GD.PushError(e.ToString()); GetTree().Quit(1); return; }
+        }
+        toastTime -= dt;
+        if (!paused)
+        {
+            carry += dt * pace;
+            while (carry >= Step) { Tick(Step); carry -= Step; }
+        }
+        PanAndZoom(dt);
+        RenderBattle(carry / Step);
+        currentFps = (int)Engine.GetFramesPerSecond();
+        hud.QueueRedraw();
+    }
+}

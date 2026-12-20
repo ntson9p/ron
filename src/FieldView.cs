@@ -1,0 +1,231 @@
+using Godot;
+using System;
+using System.Collections.Generic;
+using static System.MathF;
+using static Farwater.Shape;
+namespace Farwater;
+
+internal partial class Battle
+{
+    readonly Batch[,] batches = new Batch[2, 4];
+    Batch shadows, planes, smoke, streak, flashes, debris;
+    MeshInstance3D veil;
+    ImageTexture fogTexture;
+    readonly byte[] fogBytes = new byte[128 * 128 * 4];
+    static readonly Basis ScreenPlane = new(Vector3.Right, -Tilt);
+    readonly Dictionary<(int kind, int index), Transform3D[]> falls = new();
+
+    // Sample each rigid part once into a transform clip. No runtime rigid bodies or joints.
+    Transform3D[] BakeFall(int kind, int index, Vector3 pivot)
+    {
+        if (falls.TryGetValue((kind, index), out var cached)) return cached;
+        var clip = new Transform3D[61];
+        var r = new Random(kind * 401 + index * 7);
+        float delay = r.NextSingle() * .29f;
+        float angle = (r.NextSingle() - .5f) * 1.64f;
+        var away = new Vector3(pivot.X + .05f, 0, pivot.Z - .14f).Normalized();
+        for (int f = 0; f <= 60; f++)
+        {
+            float u = Clamp01((f / 60f - delay) / .71f);
+            float t = Min(1, u * u * 1.68f);
+            var rot = new Basis(Vector3.Forward, angle * t) * new Basis(Vector3.Up, .37f * angle * t);
+            var center = pivot.Lerp(new Vector3(pivot.X, .35f + .093f * index, pivot.Z) + away * 1.24f, t);
+            center.Y += .36f * Max(0, Sin((u - .77f) * 14)) * (u > .77f ? 1 : 0);
+            var basis = rot.Scaled(new(1 - .23f * t, 1 - .85f * t, 1 - .19f * t));
+            clip[f] = index == 0 ? Transform3D.Identity : new Transform3D(basis, center - basis * pivot);
+        }
+        return falls[(kind, index)] = clip;
+    }
+    void CreateView()
+    {
+        for (int i = 0; i < 2; i++)
+        {
+            batches[i, 0] = new(this, Models.Soldier(i).Mesh(foot), 150, "Rifles" + i);
+            Variant(batches[i, 0], Models.LightSoldier(i).Mesh(foot));
+            batches[i, 1] = new(this, Models.Tank(i, false).Mesh(solid), 5, "Hull" + i);
+            batches[i, 2] = new(this, Models.Flyer(i).Mesh(solid), 3, "Kestrel" + i);
+            batches[i, 3] = new(this, Models.Tank(i, true).Mesh(solid), 5, "Gun" + i);
+        }
+        var buildings = Mat("solid"); buildings.SetShaderParameter("facade", true);
+        foreach (var b in sites)
+        {
+            var parts = Models.Structure(b.Kind, b.Team);
+            b.Parts = new MeshInstance3D[parts.Count]; b.Rest = new Transform3D[parts.Count];
+            var home = At(Ground(b.Pos), b.Angle);
+            for (int i = 0; i < parts.Count; i++)
+            {
+                var mesh = parts[i].Mesh(buildings);
+                BakeFall(b.Kind, i, mesh.GetAabb().GetCenter());
+                b.Rest[i] = home;
+                b.Parts[i] = Put(mesh, b.Label + i, home);
+            }
+            if (b.Kind == 2) b.Banner = Put(Models.Banner(b.Team).Mesh(flag), "Colours", At(home.Origin + Vector3.Up * 11.48f));
+        }
+        shadows = new(this, Card(haze, true), 400, "Contact");
+        planes = new(this, Card(Mat("airshadow"), true), 5, "AircraftSilhouettes");
+        var brick = new Shape();
+        brick.Box(0, 0, 0, .51f, .31f, .35f, C("ad8359"));
+        debris = new(this, brick.Mesh(solid), 370, "LooseMasonry");
+        smoke = new(this, Card(blast), 500, "Flipbooks");
+        flashes = new(this, Card(glow), 320, "Flare");
+        var light = Mat("tracer"); light.RenderPriority = 3;
+        streak = new(this, Card(light), 640, "Tracers");
+        var map = Image.CreateFromData(128, 128, false, Image.Format.Rgba8, fogBytes);
+        fogTexture = ImageTexture.CreateFromImage(map); map.Dispose();
+        var mist = new StandardMaterial3D
+        {
+            ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded,
+            Transparency = BaseMaterial3D.TransparencyEnum.Alpha,
+            AlbedoTexture = fogTexture,
+            RenderPriority = 5
+        };
+        veil = Put(new PlaneMesh { Size = new(176, 176), Material = mist }, "Recon", At(new(0, 1.21f, 0)));
+        veil.Visible = showFog;
+    }
+    void Scout()
+    {
+        if (fogTexture == null) return;
+        Array.Clear(visible);
+        void Disc(Vector2 p, int radius)
+        {
+            int xx = (int)((p.X + 88) * 128 / 176), yy = (int)((p.Y + 88) * 128 / 176);
+            for (int y = MaxI(0, yy - radius); y <= Math.Min(127, yy + radius); y++)
+                for (int x = MaxI(0, xx - radius); x <= Math.Min(127, xx + radius); x++)
+                {
+                    int sq = (x - xx) * (x - xx) + (y - yy) * (y - yy);
+                    if (sq <= radius * radius) { visible[y * 128 + x] = true; explored[y * 128 + x] = 1; }
+                }
+        }
+        foreach (var u in units) if (u.Team == 0 && u.Alive) Disc(u.Point, u.Kind == 2 ? 13 : 10);
+        foreach (var b in sites) if (b.Team == 0 && !b.Down) Disc(b.Pos, 14);
+        if (!showFog) return;
+        for (int i = 0; i < visible.Length; i++)
+        {
+            fogBytes[i * 4] = 8; fogBytes[i * 4 + 1] = 25; fogBytes[i * 4 + 2] = 38;
+            fogBytes[i * 4 + 3] = (byte)(visible[i] ? 0 : explored[i] > 0 ? 128 : 226);
+        }
+        using var image = Image.CreateFromData(128, 128, false, Image.Format.Rgba8, fogBytes);
+        fogTexture.Update(image);
+    }
+    static int MaxI(int a, int b) => Math.Max(a, b);
+    bool Seen(Vector2 p) => !showFog || visible[Math.Clamp((int)((p.Y + 88) * 128 / 176), 0, 127) * 128 + Math.Clamp((int)((p.X + 88) * 128 / 176), 0, 127)];
+    void ToggleFog() { showFog = !showFog; veil.Visible = showFog; Scout(); Message(showFog ? "West reconnaissance" : "Observer vision"); }
+    static Transform3D Billboard(Vector3 p, float w) => new(ScreenPlane.Scaled(Vector3.One * w), p);
+    void Beam(Vector3 a, Vector3 b, float width, Color tint)
+    {
+        var axis = b - a;
+        if (axis.LengthSquared() < .0001f) return;
+        var y = ScreenPlane.Z.Cross(axis).Normalized();
+        if (y.LengthSquared() < .05f) return;
+        streak.Add(new(new Basis(axis, y * width, axis.Normalized().Cross(y)), (a + b) * .5f), tint);
+    }
+    void RenderBattle(float alpha)
+    {
+        CullView();
+        river.SetShaderParameter("clock_time", time); flag.SetShaderParameter("clock_time", time);
+        Vector2 bounds = Delta(screen * .5f) + new Vector2(6, 9);
+        foreach (var b in sites)
+        {
+            bool seen = b.Team == 0 || Seen(b.Pos);
+            float build = b.Down ? 1 : Clamp01(.02f + b.Age / 3.4f);
+            if (b.Banner != null) b.Banner.Visible = seen && !b.Down && build > .97f;
+            for (int i = 0; i < b.Parts.Length; i++)
+            {
+                var part = b.Parts[i];
+                part.Visible = seen; if (!seen) continue;
+                if (b.Down)
+                {
+                    var clip = falls[(b.Kind, i)];
+                    part.Transform = b.Rest[i] * clip[Math.Clamp((int)(b.Age * 30), 0, 60)];
+                }
+                else
+                {
+                    var home = b.Rest[i];
+                    part.Transform = new(home.Basis.Scaled(new(1, build, 1)), home.Origin);
+                }
+            }
+            if (seen) shadows.Add(Shadow(Ground(b.Pos) + new Vector3(2.2f, .12f, -1.78f), b.Kind == 0 ? 13 : 18, b.Kind == 0 ? 10 : 15));
+            if (seen && b.Down) for (int j = 0; j < 34; j++)
+                {
+                    float t = Clamp01((b.Age - j % 8 * .068f) / 1.52f);
+                    if (t <= 0) continue;
+                    float angle = j * 2.395f;
+                    Vector2 flat = b.Pos + Vector2.FromAngle(angle) * (2 + (j % 9) * .56f) * t;
+                    float h = 2.3f * (1 - t) + (3.4f + j % 5) * 4 * t * (1 - t);
+                    debris.Add(new Transform3D(Yaw(angle + t * 11) * new Basis(Vector3.Right, t * angle), Ground(flat) + Vector3.Up * (h + .19f)));
+                }
+        }
+        foreach (var a in units)
+        {
+            if (a.Kind != 2 && (Abs(a.Pos.X - focus.X) > bounds.X || Abs(a.Pos.Z - focus.Y) > bounds.Y)) continue;
+            if (a.Team == 1 && !Seen(a.Point)) continue;
+            Vector3 pos = a.Prev.Lerp(a.Pos, alpha);
+            var basis = Yaw(a.Facing);
+            Color shade = a.Alive ? White() : C("6f6461");
+            if (a.Kind == 0)
+            {
+                if (!a.Alive)
+                {
+                    if (a.Death > 4.8f) continue;
+                    basis *= new Basis(Vector3.Back, Clamp01(a.Death * 2.42f) * 1.51f); pos.Y += .12f;
+                }
+                batches[a.Team, 0].Add(new(basis, pos), shade, new Color(a.Phase, a.Travel, a.Kick, 1));
+                shadows.Add(Shadow(pos + new Vector3(.37f, 0, -.28f), 2.02f, 1.39f));
+            }
+            else if (a.Kind == 1)
+            {
+                batches[a.Team, 1].Add(new(basis, pos), shade);
+                float k = a.Alive ? 0 : Clamp01(a.Death * 1.64f);
+                Vector3 basePos = pos + new Vector3(k * .88f, 1 + .97f * Sin(k * PI) - k * .43f, k * .64f);
+                batches[a.Team, 3].Add(new(Yaw(a.Turret) * new Basis(Vector3.Right, k * 1.14f), basePos), shade);
+                shadows.Add(Shadow(pos, 5.56f, 4.68f));
+            }
+            else
+            {
+                if (!a.Alive && a.Death >= 1.12f) continue;
+                basis *= new Basis(Vector3.Back, a.Pitch) * new Basis(Vector3.Right, a.Roll);
+                batches[a.Team, 2].Add(new(basis, pos), shade);
+                var p = Xz(pos) + new Vector2(.42f, -.25f) * pos.Y;
+                var at = Ground(p); at.Y = Max(.045f, at.Y);
+                var shadow = new Transform3D(Yaw(a.Facing) * Basis.Identity.Scaled(new(7, 1, 7)), at + Vector3.Up * .21f);
+                planes.Add(shadow, White(Mathf.Clamp(1.1f - .046f * pos.Y, .36f, .95f)));
+                foreach (float z in new[] { -.88f, .88f })
+                {
+                    Vector3 jet = pos + basis * new Vector3(-1.82f, 0, z);
+                    Beam(jet, jet - basis.X * .9f, .32f, C("ffac52"));
+                    if (!economy) Beam(jet - basis.X, jet - basis.X * 3.7f, .14f, new Color(.78f, .93f, 1, .25f));
+                }
+            }
+        }
+        foreach (var batch in batches) batch.Flush();
+        shadows.Flush(); planes.Flush(); debris.Flush();
+        int index = 0;
+        foreach (var f in effects)
+        {
+            if (!Seen(Xz(f.Pos)) || (economy && f.Style == 0 && ++index > 14)) continue;
+            int frame = f.Style * 16 + Math.Clamp((int)(f.T / f.Life * 16), 0, 15);
+            float scale = f.Size * (economy ? .8f : 1);
+            smoke.Add(Billboard(f.Pos + f.Velocity * f.T, scale), White(), new Color(frame / 63f, 0, 0, 1));
+        }
+        foreach (var s in shots)
+        {
+            if (!Seen(Xz(s.From)) || !Seen(Xz(s.To))) continue;
+            Vector3 p = Projectile(s);
+            var dir = (s.To - s.From).Normalized();
+            Color tint = s.Team == 0 ? C("31e9ff") : C("ff5124");
+            if (s.Type == 3)
+            {
+                float fade = 1 - .69f * s.T / s.Life; tint.A = fade;
+                Beam(s.From, s.To, Max(.58f, 10 / orderScale), tint);
+                flashes.Add(Billboard(s.From, 1.63f), tint);
+                flashes.Add(Billboard(s.To, 2.45f), tint);
+            }
+            else
+            {
+                Beam(p, p - dir * (s.Type == 0 ? 1.3f : 2.5f), s.Type == 0 ? .16f : .44f, s.Type == 0 ? C("ffda84") : C("ff8b31"));
+                if (s.Type != 0) flashes.Add(Billboard(p, 1.22f), C("ffbc4b"));
+            }
+        }
+        streak.Flush(); smoke.Flush(); flashes.Flush();
+    }
+}

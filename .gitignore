@@ -1,0 +1,10 @@
+.godot/
+.mono/
+.vs/
+.vscode/
+bin/
+obj/
+build/
+*.user
+*.tmp
+__pycache__/
