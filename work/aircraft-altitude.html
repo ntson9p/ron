@@ -1,0 +1,137 @@
+<div id="rts-ortho-flight">
+  <style>
+    #rts-ortho-flight {
+      --air:var(--viz-series-1);
+      --ground:var(--viz-series-2);
+      --line:color-mix(in srgb,var(--foreground) 48%,var(--background));
+      --rule:color-mix(in srgb,var(--foreground) 13%,var(--background));
+      --field:color-mix(in srgb,var(--foreground) 3%,var(--background));
+    }
+    #rts-ortho-flight .flight-view { display:block; width:100%; overflow:hidden }
+    #rts-ortho-flight .key { display:inline-flex; align-items:center; gap:6px }
+    #rts-ortho-flight .legend { display:flex; flex-wrap:wrap; gap:5px 18px; justify-content:center; margin:6px 0 14px }
+  </style>
+  <h3>Altitude in an orthographic view</h3>
+  <svg class="flight-view" role="img" aria-label="Aircraft, its position on the ground and its cast shadow"></svg>
+  <div class="legend text-small">
+    <span class="key"><svg width="20" height="14" aria-hidden="true"><path d="M1 6L19 1L12 13L9 8Z" fill="var(--air)"/></svg>Aircraft</span>
+    <span class="key"><svg width="20" height="14" aria-hidden="true"><ellipse cx="10" cy="7" rx="9" ry="4" fill="none" stroke="var(--ground)" stroke-width="2"/></svg>Ground position</span>
+    <span class="key"><svg width="20" height="14" aria-hidden="true"><path d="M1 6L19 1L12 13L9 8Z" fill="var(--line)"/></svg>Sun shadow</span>
+  </div>
+  <div class="viz-controls">
+    <label class="form-label"><span>Altitude · <output class="tabular-nums" for="rts-alt">16 m</output></span>
+      <input class="form-range" id="rts-alt" type="range" min="3" max="24" value="16" step="1">
+    </label>
+    <label class="form-label"><span>Camera elevation · <output class="tabular-nums" for="rts-angle">30°</output></span>
+      <input class="form-range" id="rts-angle" type="range" min="22" max="65" value="30" step="1">
+    </label>
+  </div>
+  <div class="text-small tabular-nums" aria-live="polite" id="rts-offset"></div>
+</div>
+<script>
+(()=>{
+  const root=document.getElementById('rts-ortho-flight')
+  const scene=root.querySelector('.flight-view')
+  const altitude=root.querySelector('#rts-alt')
+  const elevation=root.querySelector('#rts-angle')
+  const result=root.querySelector('#rts-offset')
+  const values=root.querySelectorAll('output')
+  const SVG='http://www.w3.org/2000/svg'
+  function draw(){
+    const w=Math.floor(scene.getBoundingClientRect().width)
+    if(w<1) return
+    const h=+altitude.value, angle=+elevation.value
+    const a=angle*Math.PI/180, sn=Math.sin(a), cs=Math.cos(a)
+    const s=Math.min(8.4,w/49), ground=15+s*(24*cs+7.6*sn)
+    const H=Math.ceil(30+s*37)
+    const cx=w*.432
+    const point=([x,y,z=0])=>[cx+(x+y)*s*Math.SQRT1_2,ground+((y-x)*sn*Math.SQRT1_2-z*cs)*s]
+    const mix=(c,t)=>'color-mix(in srgb, '+c+' '+t+'%, var(--background))'
+    const blue=t=>mix('var(--air)',t), gray=t=>mix('var(--foreground)',t)
+    scene.replaceChildren()
+    scene.setAttribute('height',H)
+    scene.setAttribute('viewBox',[0,0,w,H].join(' '))
+    function add(tag,attrs,parent=scene){
+      const e=document.createElementNS(SVG,tag)
+      for(const [k,v] of Object.entries(attrs))e.setAttribute(k,v)
+      parent.append(e)
+      return e
+    }
+    const path=pts=>'M'+pts.map(p=>point(p).join(',')).join(' L')+'Z'
+    function poly(pts,fill,stroke='none',thick=1){
+      add('path',{d:path(pts),fill,stroke,'stroke-width':thick,'stroke-linejoin':'round'})
+    }
+    const seg=(p,q,stroke,thick=1,dash='')=>add('line',{x1:p[0],y1:p[1],x2:q[0],y2:q[1],stroke,'stroke-width':thick,'stroke-dasharray':dash})
+    const line=(p,q,...opts)=>seg(point(p),point(q),...opts)
+    const def=add('defs',{})
+    const grad=add('linearGradient',{id:'rts-runway-fade',x1:0,y1:0,x2:0,y2:1},def)
+    for(const [offset,opacity] of [[0,1],[.26,.97],[.6,.3],[.83,0],[.95,0],[1,1]])add('stop',{offset,'stop-color':'var(--background)','stop-opacity':opacity},grad)
+    add('rect',{width:w,height:H,fill:'var(--field)'})
+    for(let i=-60;i<=60;i+=4){
+      line([i,-100],[i,100],'var(--rule)',.8)
+      line([-100,i],[100,i],'var(--rule)',.8)
+    }
+    poly([[-90,-13],[90,-13],[90,-5],[-90,-5]],gray(9))
+    for(const j of [-12.6,-5.4])line([-90,j],[90,j],gray(32),1)
+    for(let i=-84;i<=80;i+=6)line([i,-9],[i+3,-9],gray(38),1.6)
+    add('rect',{width:w,height:H,fill:'url(#rts-runway-fade)'})
+    const fuselage=[[10,0,0],[6,-1,.4],[0,-1.5,.7],[-5,-1.5,.6],[-8,-.9,.3],[-8,.9,.3],[-5,1.5,.6],[0,1.5,.7],[6,1,.4]]
+    const groups=[fuselage]
+    for(const j of [-1,1]){
+      groups.push([[4,0,0],[-2,8*j,0],[-3.8,8*j,0],[-3,1*j,0],[-5,0,0]])
+      groups.push([[-4,0,0],[-7,4*j,0],[-8,4*j,0],[-7.5,0,0]])
+      groups.push([[-3.6,j,0],[-7,j*1.45,3],[-8,j*1.45,3],[-7.3,j,0]])
+    }
+    const shadow=groups.map(g=>path(g.map(([x,y,z])=>[x+.36*(h+z),y+.79*(h+z),0]))).join(' ')
+    const filter=add('filter',{id:'rts-soft-shadow'},def)
+    add('feGaussianBlur',{stdDeviation:(s*h/100).toFixed(2)},filter)
+    const shadowGroup=add('g',{opacity:.35-.006*h,filter:'url(#rts-soft-shadow)'})
+    for(const part of shadow.split('Z').filter(x=>x))add('path',{d:part+'Z',fill:'var(--foreground)'},shadowGroup)
+    const dx=s*h*cs
+    seg([cx,ground],[cx,ground-dx],gray(68),1.4,'4 4')
+    add('ellipse',{cx,cy:ground,rx:s*2.6,ry:s*2.6*sn,stroke:'var(--ground)','stroke-width':2.3,fill:'none'})
+    add('circle',{cx,cy:ground,r:2.5,fill:'var(--ground)'})
+    function air(g,fill,edge=gray(60),weight=.85){
+      poly(g.map(([x,y,z=0])=>[x,y,z+h]),fill,edge,weight)
+    }
+    for(const j of [-1,1]){
+      const k=j<0?1:4
+      air(groups[k],blue(j<0?37:51))
+      air([[3.7,0],[-2,8*j],[-2.5,8*j],[-.2,2*j]],blue(74),'none')
+      air([[-2,8*j],[-3.8,8*j],[-3.65,7*j],[-1.3,7*j]],'var(--air)','none')
+      air(groups[k+1],blue(55))
+    }
+    air(groups[3],blue(69))
+    air(fuselage,blue(24))
+    air([[10,0,0],[5,0,1.05],[-6,.15,1.3],[-8,0,.7],[-8,.9,.3],[-5,1.5,.6],[0,1.5,.7],[6,1,.4]],blue(62),'none')
+    air([[7,0,.45],[5,-.62,1],[2.3,-.5,1.4],[1.6,0,1.35],[2.6,.73,1.2],[5.6,.58,.8]],gray(84),gray(85))
+    air([[6,0,.94],[4.3,-.43,1.35],[3,-.3,1.5],[4.3,0,1.5]],blue(15),'none')
+    air([[-1,1.18,.7],[-6.5,1,.65],[-7.6,1.9,.45],[-2,2.12,.32]],blue(82))
+    air(groups[6],blue(87))
+    air([[-6.35,1.35,2.47],[-7,1.45,3],[-8,1.45,3],[-7.8,1.39,2.47]],blue(18),'none')
+    values[0].textContent=h+' m'
+    values[1].textContent=angle+'°'
+    result.textContent='Vertical offset  ·  '+Math.round(dx)+' px at '+s.toFixed(1)+' px/m'
+    scene.setAttribute('aria-label','Aircraft at '+h+' metres. The dashed line leads to the point directly below it. The shadow falls to the right.')
+  }
+  function restore(state){
+    const c=state?.modelContent
+    altitude.value=Number.isFinite(c?.altitudeMeters)?c.altitudeMeters:16
+    elevation.value=Number.isFinite(c?.cameraElevationDegrees)?c.cameraElevationDegrees:30
+    draw()
+  }
+  for(const input of [altitude,elevation]){
+    input.addEventListener('input',draw)
+    input.addEventListener('change',()=>{
+      const modelContent={altitudeMeters:+altitude.value,cameraElevationDegrees:+elevation.value}
+      window.openai?.setWidgetState?.({modelContent,privateContent:null})?.catch(()=>{})
+    })
+  }
+  window.addEventListener('openai:set_globals',e=>{
+    const g=e.detail?.globals
+    if(g&&'widgetState' in g)restore(g.widgetState)
+  })
+  restore(window.openai?.widgetState)
+  new ResizeObserver(draw).observe(root)
+})()
+</script>
