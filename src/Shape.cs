@@ -89,7 +89,7 @@ internal class Batch
     public readonly MultiMeshInstance3D Node;
     readonly float[] dataBuffer;
     readonly int capacity;
-    readonly List<(Transform3D transform, Color tint)> scenery;
+    readonly List<(Transform3D transform, Color tint, Color custom)> scenery;
     int count;
     public Batch(Node root, Mesh mesh, int capacity, string name, bool fixedScenery = false)
     {
@@ -110,7 +110,7 @@ internal class Batch
     }
     public void Add(Transform3D t, Color? color = null, Color? data = null)
     {
-        if (scenery != null) { scenery.Add((t, color ?? Colors.White)); return; }
+        if (scenery != null) { scenery.Add((t, color ?? Colors.White, data ?? default)); return; }
         Store(t, color ?? Colors.White, data ?? Colors.Transparent);
     }
     // Write rows in the MultiMesh 3D buffer layout. Upload a single array per material.
@@ -131,7 +131,7 @@ internal class Batch
         {
             var p = v.transform.Origin;
             if (Abs(p.X - center.X) < bounds.X && Abs(p.Z - center.Y) < bounds.Y)
-                Store(v.transform, v.tint, Colors.Transparent);
+                Store(v.transform, v.tint, v.custom);
         }
         Flush();
     }

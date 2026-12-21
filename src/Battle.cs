@@ -18,8 +18,12 @@ internal partial class Battle : Node3D
     Fighter follow;
     int currentFps;
     const float Step = 1f / 30;
+    bool strait;
+    float Overview => strait ? 51 : 58;
     public override void _Ready()
     {
+        strait = !OS.GetCmdlineUserArgs().Contains("--classic");
+        if (strait) GetWindow().Title = "Farwater  /  Azure Strait";
         Engine.MaxFps = 60;
         camera = new Camera3D { Projection = Camera3D.ProjectionType.Orthogonal, Size = size, Current = true, Near = .1f, Far = 340 };
         AddChild(camera);
@@ -90,6 +94,7 @@ internal partial class Battle : Node3D
     }
     Site PickSite(Vector2 p)
     {
+        if (strait) return PickCoastSite(p);
         foreach (var b in sites)
         {
             if (b.Down || !Seen(b.Pos)) continue;
@@ -110,7 +115,7 @@ internal partial class Battle : Node3D
     void Speed() { pace = pace >= 2 ? .5f : pace * 2; paused = false; }
     void FlyCam()
     {
-        if (follow != null) { follow = null; targetSize = 58; return; }
+        if (follow != null) { follow = null; targetSize = Overview; return; }
         follow = units.FirstOrDefault(a => a.Kind == 2 && a.Alive && a.Team == 0); targetSize = 28;
     }
     void SetQuality()
@@ -118,6 +123,11 @@ internal partial class Battle : Node3D
         economy = !economy;
         foreach (var v in variants) v.batch.Node.Multimesh.Mesh = economy ? v.light : v.detail;
         groundTufts.Node.Visible = !economy;
+        if (strait)
+        {
+            river.SetShaderParameter("economy", economy);
+            foreach (var layer in groundDetail) layer.Node.Visible = !economy;
+        }
         Message(economy ? "Economy   /   lighter meshes" : "Native   /   full detail");
     }
     void Action(Key key)
@@ -144,7 +154,8 @@ internal partial class Battle : Node3D
             case Key.Key1: SelectKind(0); break;
             case Key.Key2: SelectKind(1); break;
             case Key.Key3: SelectKind(2); break;
-            case Key.Home: focus = Vector2.Zero; follow = null; targetSize = 58; break;
+            case Key.Home: focus = Vector2.Zero; follow = null; targetSize = Overview; break;
+            case Key.J: if (strait) { follow = null; focus = new(-35, -11); targetSize = 29; } break;
             case Key.B:
                 var b = PickSite(mouse) ?? sites.FirstOrDefault(t => !t.Down && t.Team == 1 && Seen(t.Pos));
                 if (b != null) Wreck(b); break;

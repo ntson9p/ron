@@ -9,6 +9,7 @@ internal partial class Battle
 {
     readonly Batch[,] batches = new Batch[2, 4];
     Batch shadows, planes, smoke, streak, flashes, debris;
+    Batch fireballs;
     MeshInstance3D veil;
     ImageTexture fogTexture;
     readonly byte[] fogBytes = new byte[128 * 128 * 4];
@@ -40,14 +41,14 @@ internal partial class Battle
     {
         for (int i = 0; i < 2; i++)
         {
-            batches[i, 0] = new(this, Models.Soldier(i).Mesh(foot), 150, "Rifles" + i);
+            batches[i, 0] = new(this, (strait ? Modern.Rifleman(i) : Models.Soldier(i)).Mesh(foot), 150, "Rifles" + i);
             Variant(batches[i, 0], Models.LightSoldier(i).Mesh(foot));
-            batches[i, 1] = new(this, Models.Tank(i, false).Mesh(solid), 5, "Hull" + i);
-            batches[i, 2] = new(this, Models.Flyer(i).Mesh(solid), 3, "Kestrel" + i);
-            batches[i, 3] = new(this, Models.Tank(i, true).Mesh(solid), 5, "Gun" + i);
+            batches[i, 1] = new(this, (strait ? Modern.ArmourUnit(i, false) : Models.Tank(i, false)).Mesh(solid), 5, "Hull" + i);
+            batches[i, 2] = new(this, (strait ? Modern.Falcon(i) : Models.Flyer(i)).Mesh(solid), 3, "Kestrel" + i);
+            batches[i, 3] = new(this, (strait ? Modern.ArmourUnit(i, true) : Models.Tank(i, true)).Mesh(solid), 5, "Gun" + i);
         }
         var buildings = Mat("solid"); buildings.SetShaderParameter("facade", true);
-        foreach (var b in sites)
+        if (!strait) foreach (var b in sites)
         {
             var parts = Models.Structure(b.Kind, b.Team);
             b.Parts = new MeshInstance3D[parts.Count]; b.Rest = new Transform3D[parts.Count];
@@ -68,6 +69,13 @@ internal partial class Battle
         debris = new(this, brick.Mesh(solid), 370, "LooseMasonry");
         smoke = new(this, Card(blast), 500, "Flipbooks");
         flashes = new(this, Card(glow), 320, "Flare");
+        if (strait)
+        {
+            var plume = Mat("strait/flash");
+            plume.SetShaderParameter("plumes",GD.Load<Texture2D>("res://assets/strait/plumes.png"));
+            plume.RenderPriority=2;
+            fireballs = new(this,Card(plume),500,"ShockAndFire");
+        }
         var light = Mat("tracer"); light.RenderPriority = 3;
         streak = new(this, Card(light), 640, "Tracers");
         var map = Image.CreateFromData(128, 128, false, Image.Format.Rgba8, fogBytes);
@@ -129,7 +137,8 @@ internal partial class Battle
             bool seen = b.Team == 0 || Seen(b.Pos);
             float build = b.Down ? 1 : Clamp01(.02f + b.Age / 3.4f);
             if (b.Banner != null) b.Banner.Visible = seen && !b.Down && build > .97f;
-            for (int i = 0; i < b.Parts.Length; i++)
+            if (strait) { if (seen) DrawCoastSite(b, build); }
+            else for (int i = 0; i < b.Parts.Length; i++)
             {
                 var part = b.Parts[i];
                 part.Visible = seen; if (!seen) continue;
@@ -144,15 +153,16 @@ internal partial class Battle
                     part.Transform = new(home.Basis.Scaled(new(1, build, 1)), home.Origin);
                 }
             }
-            if (seen) shadows.Add(Shadow(Ground(b.Pos) + new Vector3(2.2f, .12f, -1.78f), b.Kind == 0 ? 13 : 18, b.Kind == 0 ? 10 : 15));
-            if (seen && b.Down) for (int j = 0; j < 34; j++)
+            if (seen && !strait) shadows.Add(Shadow(Ground(b.Pos) + new Vector3(2.2f, .12f, -1.78f), b.Kind == 0 ? 13 : 18, b.Kind == 0 ? 10 : 15));
+            if (seen && b.Down && (!strait || b.Age < 2.5f)) for (int j = 0; j < 34; j++)
                 {
                     float t = Clamp01((b.Age - j % 8 * .068f) / 1.52f);
                     if (t <= 0) continue;
                     float angle = j * 2.395f;
                     Vector2 flat = b.Pos + Vector2.FromAngle(angle) * (2 + (j % 9) * .56f) * t;
                     float h = 2.3f * (1 - t) + (3.4f + j % 5) * 4 * t * (1 - t);
-                    debris.Add(new Transform3D(Yaw(angle + t * 11) * new Basis(Vector3.Right, t * angle), Ground(flat) + Vector3.Up * (h + .19f)));
+                    float scale = strait ? (.37f+.152f*(j%5))*Clamp01(2.5f-b.Age) : 1;
+                    debris.Add(new Transform3D((Yaw(angle + t * 11) * new Basis(Vector3.Right, t * angle)).Scaled(Vector3.One*scale), Ground(flat) + Vector3.Up * (h + .19f)));
                 }
         }
         foreach (var a in units)
@@ -179,6 +189,7 @@ internal partial class Battle
                 Vector3 basePos = pos + new Vector3(k * .88f, 1 + .97f * Sin(k * PI) - k * .43f, k * .64f);
                 batches[a.Team, 3].Add(new(Yaw(a.Turret) * new Basis(Vector3.Right, k * 1.14f), basePos), shade);
                 shadows.Add(Shadow(pos, 5.56f, 4.68f));
+                if (strait) shadows.Add(Shadow(pos+new Vector3(.6f,.097f,-.32f),6.62f,5.13f));
             }
             else
             {
@@ -187,16 +198,18 @@ internal partial class Battle
                 batches[a.Team, 2].Add(new(basis, pos), shade);
                 var p = Xz(pos) + new Vector2(.42f, -.25f) * pos.Y;
                 var at = Ground(p); at.Y = Max(.045f, at.Y);
-                var shadow = new Transform3D(Yaw(a.Facing) * Basis.Identity.Scaled(new(7, 1, 7)), at + Vector3.Up * .21f);
-                planes.Add(shadow, White(Mathf.Clamp(1.1f - .046f * pos.Y, .36f, .95f)));
-                foreach (float z in new[] { -.88f, .88f })
+                var shadow = new Transform3D(Yaw(a.Facing) * Basis.Identity.Scaled(new(7, 1, 7)), at + Vector3.Up * (strait ? .35f : .21f));
+                planes.Add(shadow, White(Mathf.Clamp(1.1f - (strait ? .029f : .046f) * pos.Y, .36f, .95f)));
+                for (int k=-1;k<=1;k+=2)
                 {
-                    Vector3 jet = pos + basis * new Vector3(-1.82f, 0, z);
+                    Vector3 jet = pos + basis * (strait ? new Vector3(-2.66f,0,k*.621f) : new Vector3(-1.82f, 0, k*.88f));
                     Beam(jet, jet - basis.X * .9f, .32f, C("ffac52"));
+                    if (strait) flashes.Add(Billboard(jet,.82f),C("ffa451"));
                     if (!economy) Beam(jet - basis.X, jet - basis.X * 3.7f, .14f, new Color(.78f, .93f, 1, .25f));
                 }
             }
         }
+        if (strait) FlushCoast();
         foreach (var batch in batches) batch.Flush();
         shadows.Flush(); planes.Flush(); debris.Flush();
         int index = 0;
@@ -205,6 +218,23 @@ internal partial class Battle
             if (!Seen(Xz(f.Pos)) || (economy && f.Style == 0 && ++index > 14)) continue;
             int frame = f.Style * 16 + Math.Clamp((int)(f.T / f.Life * 16), 0, 15);
             float scale = f.Size * (economy ? .8f : 1);
+            if (strait && (f.Style == 2 || f.Style == 0))
+            {
+                float fraction=Clamp01(f.T/f.Life);
+                var puff=f.Pos+f.Velocity*f.T;
+                bool fire=f.Style==2;
+                float phase=fire ? Min(1,1.26f*fraction) : .875f+fraction*.125f;
+                float fade=fire ? 1-Mathf.SmoothStep(.59f,1,fraction) : .61f*(1-fraction);
+                float width=scale*(fire ? .41f+.76f*Sqrt(fraction) : .23f+.79f*fraction);
+                if(fire) puff.Y+=fraction*scale*.38f;
+                fireballs.Add(Billboard(puff,width),White(fade),new Color(phase,0,0,1));
+                if(fire && fraction<.33f)
+                {
+                    var warm=C("ff892f"); warm.A=.65f-fraction*1.9f;
+                    flashes.Add(Billboard(puff,scale*1.82f),warm);
+                }
+                continue;
+            }
             smoke.Add(Billboard(f.Pos + f.Velocity * f.T, scale), White(), new Color(frame / 63f, 0, 0, 1));
         }
         foreach (var s in shots)
@@ -226,6 +256,6 @@ internal partial class Battle
                 if (s.Type != 0) flashes.Add(Billboard(p, 1.22f), C("ffbc4b"));
             }
         }
-        streak.Flush(); smoke.Flush(); flashes.Flush();
+        streak.Flush(); smoke.Flush(); flashes.Flush(); fireballs?.Flush();
     }
 }

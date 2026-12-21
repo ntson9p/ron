@@ -92,19 +92,48 @@ internal partial class Battle
             Chart = new(23, H - sz - 23, sz, sz);
             Plate(Chart.Grow(6));
             DrawTextureRect(map, Chart, false, new Color(.68f, .73f, .71f));
+            if(Game.strait)
+            {
+                var grey=C("c8b995aa");
+                foreach(int z in new[]{-29,0,29}) DrawLine(ToChart(new(-57,z)),ToChart(new(57,z)),grey,2);
+                foreach(int x in new[]{-36,36}) DrawLine(ToChart(new(x,-42)),ToChart(new(x,42)),grey,2);
+            }
             PaintChart();
             DrawTextureRect(dots, Chart, false);
             Vector2 corner = Game.Delta(Size * .5f);
             DrawRect(new Rect2(ToChart(Game.focus - corner), corner * 2 * sz / 176), white, false, 1.25f);
             DrawRect(Chart, ink, false, 1);
             DrawRect(new Rect2(23, Chart.Position.Y, sz, 18), ink);
-            Words("THREE BRIDGES", 24, Chart.Position.Y + 13, 11, gold, false, sz - 2);
+            Words(Game.strait ? "AZURE STRAIT" : "THREE BRIDGES", 24, Chart.Position.Y + 13, 11, gold, false, sz - 2);
         }
+        readonly Dictionary<int,ImageTexture> ringTextures = new();
+        // Rasterize the ellipse once per size and batch units as tinted quads.
+        // This keeps a 150-unit selection off the polyline tessellation path.
         void Ring(Vector2 p, float r, Color color)
         {
-            var points = new Vector2[25];
-            for (int i = 0; i <= 24; i++) points[i] = p + new Vector2(Cos(i * Tau / 24), Sin(i * Tau / 24) * Sin(Tilt)) * r;
-            DrawPolyline(points, color, 1.55f, true);
+            if (p.X < -r || p.X > W+r || p.Y < -r || p.Y > H+r) return;
+            float squash=Sin(Tilt);
+            int radius = Math.Clamp((int)Round(r/3)*3,6,174);
+            int w=radius+3, h=(int)Ceiling(radius*squash)+3;
+            if (!ringTextures.TryGetValue(radius, out var ring))
+            {
+                var pixels = new byte[4*w*h*4];
+                for(int j=0;j<2*h;j++)
+                for(int i=0;i<2*w;i++)
+                {
+                    float x=i+.5f-w, y=(j+.5f-h)/squash;
+                    float d=Sqrt(x*x+y*y);
+                    float gap=Abs(d-radius)*d/Sqrt(x*x+y*y/(squash*squash));
+                    int offset=4*(i+j*2*w);
+                    pixels[offset]=pixels[offset+1]=pixels[offset+2]=255;
+                    pixels[offset+3]=(byte)(255*Clamp01(1.36f-gap));
+                }
+                using var image=Image.CreateFromData(w*2,h*2,false,Image.Format.Rgba8,pixels);
+                ring=ImageTexture.CreateFromImage(image);
+                ringTextures[radius]=ring;
+            }
+            var extent=new Vector2(w,h)*(r/radius);
+            DrawTextureRect(ring,new Rect2(p-extent,2*extent),false,color);
         }
         void Field()
         {
@@ -164,7 +193,7 @@ internal partial class Battle
             Dia(new(49, 48), 23, gold); Dia(new(49, 48), 20, C("195457"));
             for (int i = 0; i < 3; i++) DrawLine(new(37 + i * 3, 41 + 6 * i), new(61 - i * 3, 41 + 6 * i), white, 2.3f);
             Words("FARWATER", 85, 48, 23, white, true);
-            Words("THE COPPER COAST", 87, 66, 11, gold);
+            Words(g.strait ? "MODERN ERA    /    J   TOWN" : "THE COPPER COAST", 87, 66, 11, gold);
             int l = 0, r = 0;
             foreach (var u in g.units) if (u.Alive) { if (u.Team == 0) l++; else r++; }
             if (W > 825)

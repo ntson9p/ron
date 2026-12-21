@@ -29,7 +29,10 @@ internal sealed class Site
     public Transform3D[] Rest;
     public MeshInstance3D Banner;
     public bool Down => Hp <= 0;
-    public string Label => new[] { "Cottage", "Barracks", "Citadel", "Foundry", "Hangar" }[Kind];
+    public int Art = -1;
+    public float Width;
+    public string Label => Art < 0 ? new[] { "Cottage", "Barracks", "Citadel", "Foundry", "Hangar" }[Kind]
+        : new[] { "Hotel", "Café", "Apartments", "Villa", "City hall", "Market", "Hangar", "Radar", "Tower", "Refinery", "Ruins", "Terminal" }[Art];
 }
 internal struct Shot
 {
@@ -78,6 +81,7 @@ internal partial class Battle
                 units.Add(new Fighter { Id = units.Count, Team = side, Kind = kind, Home = new(x, z), Group = group, Row = i });
             }
         }
+        if (strait) LayoutCoast();
         for (int i = 0; i < 5; i++) units.Add(new Fighter { Id = units.Count, Team = i % 2, Kind = 2, Row = i, Group = i % 3, Home = new(i % 2 == 0 ? -29 : 29, (i - 2) * 12) });
     }
     void Spawn(Fighter u)
@@ -100,7 +104,8 @@ internal partial class Battle
         foreach (var a in units) Spawn(a);
         showFog = false; veil.Visible = false; help = cinema = dragging = mapDrag = panning = false;
         Array.Clear(explored); Scout(); paused = false; follow = null; pace = 1; carry = 0; pan = Vector2.Zero;
-        size = targetSize = 58; focus = new(0, 0); PositionCamera(); Message("River crossing   /   Live exercise");
+        size = targetSize = Overview; focus = new(0, 0); PositionCamera();
+        Message(strait ? "J   /   Visit the old town" : "River crossing   /   Live exercise");
     }
     void PathTo(Fighter u, Vector2 p)
     {
@@ -187,7 +192,8 @@ internal partial class Battle
         {
             var building = sites[i]; if (building.Down) continue;
             float r = (p - building.Pos).Length();
-            height = Max(height, (building.Kind == 2 ? 14.1f : 8.8f) * (1 - Clamp01((r - 6) / 13)));
+            float clear = strait ? building.Width * 1.1f + 1.9f : building.Kind == 2 ? 14.1f : 8.8f;
+            height = Max(height, clear * (1 - Clamp01((r - 6) / 13)));
         }
         var old = u.Pos;
         u.Pos = new(p.X, reset ? height : Mathf.Lerp(old.Y, height, 1 - Exp(-dt * 4.2f)), p.Y);
@@ -290,7 +296,7 @@ internal partial class Battle
         if (u.Kind == 1) u.Turret = Mathf.LerpAngle(u.Turret, bearing, Clamp01(dt * 5));
         if (u.Reload > 0 || diff.LengthSquared() > range * range) return;
         if (u.Kind == 2 && Abs(Mathf.AngleDifference(u.Facing, bearing)) > 1.12f) return;
-        int type = u.Kind == 2 ? (logic.Next(3) == 0 ? 2 : 3) : u.Kind == 1 ? (u.Row % 2 == 0 ? 3 : 1) : (u.Row % 9 == 0 ? 3 : 0);
+        int type = strait ? u.Kind : u.Kind == 2 ? (logic.Next(3) == 0 ? 2 : 3) : u.Kind == 1 ? (u.Row % 2 == 0 ? 3 : 1) : (u.Row % 9 == 0 ? 3 : 0);
         float fireAngle = u.Kind == 1 ? u.Turret : u.Facing;
         var from = u.Pos + Yaw(fireAngle) * (u.Kind == 1 ? new Vector3(2.88f, 1.53f, 0) : u.Kind == 2 ? new Vector3(1.55f, 0, 0) : new Vector3(1.21f, 1.16f, .2f));
         var s = new Shot
@@ -322,7 +328,7 @@ internal partial class Battle
     }
     void Blow(Vector3 p, float scale)
     {
-        FX(p, 2, .83f, scale * 5); FX(p, 3, .45f, scale * 6);
+        FX(p, 2, strait ? 1.23f : .83f, scale * 5); FX(p, 3, .45f, scale * 6);
         for (int j = 0; j < 4; j++)
             FX(p + new Vector3(Rnd(cosmetic, -1, 1), .55f, Rnd(cosmetic, -1, 1)) * scale, 0, Rnd(cosmetic, 2, 4), scale * 4.3f);
     }
@@ -330,7 +336,9 @@ internal partial class Battle
     {
         if (b.Down) return;
         b.Hp = 0; b.Age = 0; fallen++;
-        Blow(Ground(b.Pos) + Vector3.Up * 3, 1.43f);
+        var impact=Ground(b.Pos)+Vector3.Up*3;
+        if(strait) impact+=ScreenPlane.Z*(b.Width*.47f);
+        Blow(impact, 1.43f);
         foreach (var u in units) if (u.Objective == b) u.Objective = null;
         Message((b.Team == 0 ? "West  /  " : "East  /  ") + b.Label + " destroyed");
     }
@@ -441,8 +449,19 @@ internal partial class Battle
             float prev = b.Age; b.Age += dt;
             if (b.Down)
             {
+                if(strait && b.Age<1.1f)
+                {
+                    ReadOnlySpan<float> stages=[.28f,.59f,.94f];
+                    foreach(float mark in stages)
+                    {
+                        if(prev>=mark || b.Age<mark) continue;
+                        float lateral=mark<.5f ? -.21f : mark<.8f ? .26f : .05f;
+                        var p=Ground(b.Pos)+new Vector3(lateral*b.Width,1.94f,b.Width*.41f);
+                        FX(p,2,1.32f,b.Width*.49f);
+                    }
+                }
                 if (b.Age < 2 && cosmetic.Next(3) != 0)
-                    FX(Ground(b.Pos) + new Vector3(Rnd(cosmetic, -3.5f, 3.5f), .6f, Rnd(cosmetic, -3, 3)), 1, 2.3f, 5.1f);
+                    FX(Ground(b.Pos) + new Vector3(Rnd(cosmetic, -3.5f, 3.5f), .6f, Rnd(cosmetic, -3, 3)+(strait?b.Width*.37f:0)), 1, 2.3f, 5.1f);
                 if (prev < 2 && b.Age >= 2) SetFootprint(b, false);
                 if (prev < 16 && b.Age >= 16) BeginRebuild(b);
                 if (b.Age >= 19)
@@ -454,9 +473,10 @@ internal partial class Battle
                     b.Hp = 965; b.Age = 0; SetFootprint(b, true); Message(b.Label + " under construction");
                 }
             }
-            else if ((b.Kind == 3 || b.Hp < 500) && cosmetic.Next(12) == 0)
+            else if (((strait ? b.Art == 9 : b.Kind == 3) || b.Hp < 500) && cosmetic.Next(12) == 0)
             {
-                FX(Ground(b.Pos) + Yaw(b.Angle) * new Vector3(-2.4f, b.Kind == 3 ? 8 : 4, -1), 0, 3.5f, 2.9f);
+                var stack = strait && b.Art == 9 ? new Vector3(.175f * b.Width, b.Width, 0) : Yaw(b.Angle) * new Vector3(-2.4f, b.Kind == 3 ? 8 : 4, -1);
+                FX(Ground(b.Pos) + stack, 0, 3.5f, 2.9f);
             }
         }
         if (time >= nextScout) { nextScout = time + .26f; Scout(); }

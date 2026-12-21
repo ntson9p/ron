@@ -30,7 +30,7 @@ internal partial class Battle
         Directory.CreateDirectory(output);
         Engine.MaxFps = 0; DisplayServer.WindowSetVsyncMode(DisplayServer.VSyncMode.Disabled);
         if (args.Contains("--economy")) SetQuality();
-        GD.Print($"TEST {RenderingServer.GetVideoAdapterName()} economy={economy}");
+        GD.Print($"TEST {RenderingServer.GetVideoAdapterName()} economy={economy} strait={strait}");
     }
     void Capture(string name)
     {
@@ -81,6 +81,11 @@ internal partial class Battle
         switch (testFrame)
         {
             case 4:
+                if (strait)
+                {
+                    Require(sites.Count == 42 && sites.All(b => nav.IsPointSolid(Cell(b.Pos))), "42 blocked lots");
+                    Require(sites.All(b => b.Art >= 0 && b.Art != 10 && b.Art <= 11), "district artwork");
+                }
                 Require(units.Count(u => u.Kind == 0) == 300 && units.Count(u => u.Kind == 1) == 10 && units.Count(u => u.Kind == 2) == 5, "force counts");
                 Require(sites.Select(b => b.Kind).Distinct().Count() == 5, "building types");
                 foreach (int z in new[] { -29, 0, 29 })
@@ -101,6 +106,8 @@ internal partial class Battle
                 using (var up = new InputEventMouseButton { ButtonIndex = MouseButton.Left, Position = p + new Vector2(65, 50), Pressed = false }) PlayerInput(up);
                 Require(chosen.Count > 1 && chosen.All(a => a.Team == 0), "drag selection");
                 Deselect(); break;
+            case 48: if(strait) Action(Key.F2); break;
+            case 66: if(strait) { Capture("strait"); Action(Key.F2); } break;
             case 82: Capture("overview"); Volley(); break;
             case 90:
                 Capture("volley"); mouse = Project(units[1].Pos + Vector3.Up * .7f); BoxSelect(new(mouse, Vector2.Zero), false);
@@ -110,11 +117,23 @@ internal partial class Battle
             case 100:
                 Require(chosen.All(u => u.Route.Length > 0), "orders"); Capture("orders"); Halt();
                 Require(chosen.All(u => u.Hold), "halt"); Deselect(); focus = new(-26, -16); size = targetSize = 27; mouse = Vector2.Zero; break;
-            case 120: Capture("fort"); Action(Key.C); break;
+            case 120: Capture("fort"); if (strait) { Action(Key.J); Action(Key.F2); } else Action(Key.C); break;
+            case 137: if (strait)
+                {
+                    Capture("oldtown");
+                    Require(focus.DistanceTo(new Vector2(-35,-11))<1 && Abs(size-29)<.1f,"town camera");
+                    var hotel=sites[2];
+                    Require(PickSite(Project(Ground(hotel.Pos)+Vector3.Up*3.5f))==hotel,"hotel targeting");
+                    Action(Key.F2); Action(Key.C);
+                }
+                break;
             case 180: Capture("flight"); Require(follow != null && size < 35, "flight camera"); Action(Key.Home); Action(Key.F); break;
             case 223: Capture("fog"); Action(Key.F); Action(Key.P); break;
             case 258: Capture("metrics"); Action(Key.P); focus = sites[6].Pos; size = targetSize = 26; break;
-            case 373: Capture("collapse"); Require(fallen > 0, "building destruction"); Action(Key.Home); Action(Key.F2); break;
+            case 346: if (strait) Action(Key.F2); break;
+            case 360: if (strait) { Capture("strike"); Require(effects.Any(f=>f.Style==2),"explosion clip"); } break;
+            case 373: Capture("collapse"); Require(fallen > 0, "building destruction"); Action(Key.Home); if (!strait) Action(Key.F2); break;
+            case 411: if (strait) Require(!nav.IsPointSolid(Cell(sites[6].Pos)),"cleared rubble"); break;
             case 422: Capture("field"); Require(units.Any(u => u.Kind == 2 && !u.Alive), "aircraft interception"); Action(Key.F2); Action(Key.H); break;
             case 435: Capture("help"); Action(Key.H); Action(Key.E); break;
             case 460:
@@ -126,6 +145,13 @@ internal partial class Battle
                 GD.Print($"Battle time {time}  Shots {launches}  Passes {passes}  Lost structures {fallen}");
                 for (int i = 0; i < 600; i++) Tick(Step);
                 Require(!sites[6].Down, "rebuild");
+                if(strait)
+                {
+                    Require(nav.IsPointSolid(Cell(sites[6].Pos)),"rebuilt footprint");
+                    mouse=Project(Ground(sites[2].Pos)+Vector3.Up*3);
+                    Action(Key.B);
+                    Require(sites[2].Down,"manual collapse");
+                }
                 ResetBattle(); Require(fallen == 0 && chosen.Count == 0 && units.All(u => u.Alive), "restart");
                 var test = units[0];
                 test.Pos = Ground(new(-10, 0)); Select(test); Issue(new(11, 0));

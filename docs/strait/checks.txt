@@ -1,0 +1,51 @@
+Godot Engine v4.7.2.stable.mono.official.ed1daf0bf - https://godotengine.org
+OpenGL API 3.3.0 - Build 26.20.100.7870 - Compatibility - Using Device: Intel - Intel(R) UHD Graphics 620
+
+TEST Intel(R) UHD Graphics 620 economy=False strait=True
+PASS 42 blocked lots
+PASS district artwork
+PASS force counts
+PASS building types
+PASS river route -29
+PASS river route 0
+PASS river route 29
+PASS pause input
+PASS pause persists
+PASS drag selection
+Rendered frame (1920, 1080)   Window (1920, 1080)
+PASS full HD frame
+Image strait (1920, 1080)
+Image overview (1920, 1080)
+Image volley (1920, 1080)
+PASS click selection
+PASS tank shortcut
+PASS orders
+Image orders (1920, 1080)
+PASS halt
+Image fort (1920, 1080)
+Image oldtown (1920, 1080)
+PASS town camera
+PASS hotel targeting
+Image flight (1920, 1080)
+PASS flight camera
+Image fog (1920, 1080)
+Image metrics (1920, 1080)
+Image strike (1920, 1080)
+PASS explosion clip
+Image collapse (1920, 1080)
+PASS building destruction
+PASS cleared rubble
+Image field (1920, 1080)
+PASS aircraft interception
+Image help (1920, 1080)
+PASS flight and fire
+PASS finite positions
+PASS economy
+PASS restore full detail
+Battle time 15.266757  Shots 795  Passes 9  Lost structures 1
+PASS rebuild
+PASS rebuilt footprint
+PASS manual collapse
+PASS restart
+PASS issued crossing traversed bridge
+ALL CHECKS PASSED

@@ -3,6 +3,7 @@ render_mode unshaded, cull_disabled;
 uniform bool infantry=false;
 uniform bool standard=false;
 uniform bool facade=false;
+uniform bool weathered=false;
 uniform float clock_time=0.;
 varying vec3 shade;
 varying vec3 local;
@@ -36,6 +37,19 @@ void vertex(){
 }
 void fragment(){
     vec3 rgb=shade;
+    if(weathered){
+        vec2 p=vec2(side.x>.6?local.z:local.x,side.y>.6?local.z:local.y);
+        vec2 chip=floor(p*21.);
+        float grain=fract(sin(dot(chip,vec2(11.97,17.69)))*4134.43);
+        float camo=sin(p.x*14.+sin(23.*p.y))+sin(p.y*16.-cos(21.*p.x));
+        rgb*=.93+.127*grain+.073*step(.4,camo);
+        if(!infantry){
+            vec2 plate=fract(p*vec2(1.57,2.45));
+            float groove=1.-smoothstep(.01,.066,min(plate.x,plate.y));
+            rgb*=1.-groove*.18;
+        }
+        rgb*=.68+.32*smoothstep(-.25,.87,local.y);
+    }
     if(facade){
         float horizontal=side.x>side.z?local.z:local.x;
         bool slope=side.y>.37 && side.y<.995;

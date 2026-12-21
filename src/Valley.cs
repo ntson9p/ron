@@ -103,7 +103,8 @@ internal partial class Battle
         arrays[(int)Mesh.ArrayType.Vertex] = points; arrays[(int)Mesh.ArrayType.Index] = idx;
         arrays[(int)Mesh.ArrayType.TexUV] = tex; arrays[(int)Mesh.ArrayType.Color] = cols;
         var mesh = new ArrayMesh(); mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arrays);
-        river.SetShaderParameter("turf", GD.Load<Texture2D>("res://assets/meadow.png"));
+        if (strait) CoastSurface();
+        else river.SetShaderParameter("turf", GD.Load<Texture2D>("res://assets/meadow.png"));
         mesh.SurfaceSetMaterial(0, river);
         Put(mesh, "Lowlands", Transform3D.Identity);
     }
@@ -137,8 +138,9 @@ internal partial class Battle
     void Landscape()
     {
         solid = Mat("solid"); foot = Mat("solid"); flag = Mat("solid");
+        if (strait) { solid.SetShaderParameter("weathered",true); foot.SetShaderParameter("weathered",true); }
         foot.SetShaderParameter("infantry", true); flag.SetShaderParameter("standard", true);
-        river = Mat("river");
+        river = Mat(strait ? "strait/waterfront" : "river");
         haze = Mat("overlay"); blast = Mat("overlay"); glow = Mat("overlay");
         haze.SetShaderParameter("sheet", GD.Load<Texture2D>("res://assets/shade.png"));
         blast.SetShaderParameter("sheet", GD.Load<Texture2D>("res://assets/bursts.png"));
@@ -154,6 +156,7 @@ internal partial class Battle
                 bool wall = Abs(x - Bend(z)) <= Bank(z) + .83f && Abs(z - Span(z)) > 2;
                 nav.SetPointSolid(new(x, z), wall);
             }
+        if (strait) { CoastScenery(); return; }
         foreach (int z in new[] { -29, 0, 29 }) Bridge(z);
         var rng = new Random(661);
         var shade = Scenery(Card(haze, true), 3500, "CanopyShadows");
@@ -217,7 +220,7 @@ internal partial class Battle
         foreach (var b in sites) SetFootprint(b, true);
     }
     static Transform3D Shadow(Vector3 p, float width, float depth) => new(Basis.Identity.Scaled(new Vector3(width, 1, depth)), p + Vector3.Up * .075f);
-    static int Footprint(Site site) => site.Kind == 0 ? 3 : site.Kind == 4 ? 6 : 5;
+    static int Footprint(Site site) => site.Art >= 0 ? (int)Round(site.Width * .4f) : site.Kind == 0 ? 3 : site.Kind == 4 ? 6 : 5;
     void SetFootprint(Site site, bool block)
     {
         int r = Footprint(site);
