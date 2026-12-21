@@ -11,6 +11,11 @@ internal sealed class Fighter
     public Vector2 Home, Order, JetTarget, Drift;
     public Vector3 Prev, Pos;
     public float Facing, Turret, Pitch, Roll, Hp, Reload, Phase, Travel, Kick, Death, Think, JetPhase;
+    public float LastYaw, LastGun, LastPitch, LastRoll, LastPhase;
+    public void CachePose()
+    {
+        LastYaw=Facing; LastGun=Turret; LastPitch=Pitch; LastRoll=Roll; LastPhase=Phase;
+    }
     public float MaxHp => Kind == 0 ? 100 : Kind == 1 ? 640 : 390;
     public bool Manual, Hold, Selected, Queued;
     public Vector2[] Route = Array.Empty<Vector2>();
@@ -31,8 +36,9 @@ internal sealed class Site
     public bool Down => Hp <= 0;
     public int Art = -1;
     public float Width;
-    public string Label => Art < 0 ? new[] { "Cottage", "Barracks", "Citadel", "Foundry", "Hangar" }[Kind]
-        : new[] { "Hotel", "Café", "Apartments", "Villa", "City hall", "Market", "Hangar", "Radar", "Tower", "Refinery", "Ruins", "Terminal" }[Art];
+    public string Title;
+    public string Label => Title ?? (Art < 0 ? new[] { "Cottage", "Barracks", "Citadel", "Foundry", "Hangar" }[Kind]
+        : new[] { "Hotel", "Café", "Apartments", "Villa", "City hall", "Market", "Hangar", "Radar", "Tower", "Refinery", "Ruins", "Terminal" }[Art]);
 }
 internal struct Shot
 {
@@ -91,21 +97,25 @@ internal partial class Battle
         u.Manual = u.Hold = u.Selected = u.Queued = false;
         u.Lock = u.Enemy = null; u.Objective = null; u.Think = logic.NextSingle() * .6f;
         u.JetPhase = u.Row * 1.91f; u.Drift = Vector2.Zero;
+        u.Pitch=u.Roll=0;
         u.JetTarget = new(0, (u.Row - 2) * 10);
         u.Pos = Ground((Vector2)FreeCell(u.Home)) + (u.Kind == 0 ? new Vector3(Rnd(logic, -.21f, .21f), 0, Rnd(logic, -.21f, .21f)) : Vector3.Zero);
         if (u.Kind == 2) Fly(u, 0, true);
+        u.CachePose();
         u.Prev = u.Pos; u.Route = Array.Empty<Vector2>(); u.Next = 0; u.Travel = 0;
     }
     void ResetBattle()
     {
         time = orderTime = nextScout = nextVolley = 0; strikes = fallen = launches = passes = 0; nextStrike = 10;
+        Array.Clear(soundLimit); Array.Clear(marks); lastMark=0;
         shots.Clear(); effects.Clear(); chosen.Clear(); routeJobs.Clear(); logic = new(1234); cosmetic = new(11);
         foreach (var b in sites) { b.Hp = 965; b.Age = 50; SetFootprint(b, true); }
         foreach (var a in units) Spawn(a);
         showFog = false; veil.Visible = false; help = cinema = dragging = mapDrag = panning = false;
         Array.Clear(explored); Scout(); paused = false; follow = null; pace = 1; carry = 0; pan = Vector2.Zero;
         size = targetSize = Overview; focus = new(0, 0); PositionCamera();
-        Message(strait ? "J   /   Visit the old town" : "River crossing   /   Live exercise");
+        if(aurelia){NewCampaign();toastTime=0;}
+        else Message(strait ? "J   /   Visit the old town" : "River crossing   /   Live exercise");
     }
     void PathTo(Fighter u, Vector2 p)
     {
@@ -121,6 +131,8 @@ internal partial class Battle
             if (!u.Alive || u.Hold) continue;
             var start = FreeCell(u.Point); var end = FreeCell(u.Order);
             u.Route = nav.GetPointPath(start, end); u.Next = u.Route.Length > 1 ? 1 : 0;
+            if(aurelia && u.Kind==1)
+                for(int j=1;j<u.Route.Length;j++)u.Route[j]=TankLane(u.Route[j]);
         }
     }
     void Issue(Vector2 dest, Fighter target = null, Site b = null)
@@ -136,6 +148,7 @@ internal partial class Battle
             else { PathTo(u, pos); n++; }
         }
         marker = dest; orderTime = 1.2f;
+        if(aurelia) Chime(1);
         Message(b != null ? "Target  /  " + b.Label : target != null ? "Attack order" : "Formation moving");
     }
     void Halt()
@@ -153,6 +166,7 @@ internal partial class Battle
     {
         if (time < nextVolley) return;
         nextVolley = time + 6;
+        if(aurelia) PlaySound(5,-10,1);
         foreach (var u in units)
         {
             if (!u.Alive || u.Kind == 2 || u.Kind == 0 && u.Row % 6 != 0) continue;
@@ -188,12 +202,18 @@ internal partial class Battle
         Vector2 p = u.Order + desired;
         float speed = Cos(a);
         float height = 3.1f + 10.8f * Sin(a) * Sin(a) + .7f * Sin(3 * a + u.Row);
+        if(aurelia)
+        {
+            float proximity=BridgeLocal(p).Abs().Y;
+            height=Max(height,5.4f+3.52f*(1-Mathf.SmoothStep(3,11,proximity)));
+        }
         for (int i = 0; i < sites.Count; i++)
         {
             var building = sites[i]; if (building.Down) continue;
             float r = (p - building.Pos).Length();
             float clear = strait ? building.Width * 1.1f + 1.9f : building.Kind == 2 ? 14.1f : 8.8f;
-            height = Max(height, clear * (1 - Clamp01((r - 6) / 13)));
+            if(aurelia)clear+=Ridge(building.Pos.X,building.Pos.Y);
+            height = Max(height, clear * (1 - Mathf.SmoothStep(6,19,r)));
         }
         var old = u.Pos;
         u.Pos = new(p.X, reset ? height : Mathf.Lerp(old.Y, height, 1 - Exp(-dt * 4.2f)), p.Y);
@@ -203,18 +223,19 @@ internal partial class Battle
         u.Facing = heading;
         u.Roll = Mathf.Lerp(u.Roll, Mathf.Clamp(-turn * .68f, -.81f, .81f), 1 - Exp(-5 * dt));
         u.Pitch = Mathf.Lerp(u.Pitch, Mathf.Clamp(Atan2(v.Y, Max(.001f, Xz(v).Length())), -.56f, .56f), 1 - Exp(-7 * dt));
-        if (!reset && old.X * u.Pos.X < 0) passes++;
+        if (!reset && old.X * u.Pos.X < 0){passes++;if(aurelia)Cue(4,u.Pos);}
     }
     void GroundMove(Fighter u, float dt)
     {
         if (!u.Manual && !u.Queued && u.Next >= u.Route.Length && u.Row % 4 == 0)
         {
             int bridge = (u.Group - 1) * 29;
-            var meeting = new Vector2(Bend(bridge) + (u.Team == 0 ? -1 : 1) * (1.4f + (u.Row / 4 % 3) * 1.18f), bridge + u.Row % 5 - 2);
+            var meeting = aurelia ? Across(bridge,(u.Team==0?-1:1)*(.6f+u.Row/4%4),u.Row%3-1) :
+                new Vector2(Bend(bridge) + (u.Team == 0 ? -1 : 1) * (1.4f + (u.Row / 4 % 3) * 1.18f), bridge + u.Row % 5 - 2);
             if (u.Point.DistanceSquaredTo(meeting) > 1.3f) PathTo(u, meeting);
         }
         float speed = u.Kind == 0 ? 2.86f : 4.4f;
-        u.Travel = 0;
+        if(!aurelia)u.Travel = 0;
         if (!u.Hold && u.Next < u.Route.Length)
         {
             var dest = u.Route[u.Next];
@@ -223,14 +244,23 @@ internal partial class Battle
             var diff = p - u.Point;
             if (diff.LengthSquared() > .00001f)
             {
-                u.Facing = Mathf.LerpAngle(u.Facing, diff.Angle(), Clamp01(dt * 9));
-                u.Phase = (u.Phase + diff.Length() * .69f) % 1; u.Travel = 1;
+                float heading=diff.Angle();
+                if(aurelia && u.Kind==1)
+                {
+                    var look=u.Route[Math.Min(u.Next+2,u.Route.Length-1)]-p;
+                    if(look.LengthSquared()>.6f)heading=look.Angle();
+                    if(OnBridge(u.Point))heading=Bearing(Span(p.Y))+(Cos(heading)<0?PI:0);
+                }
+                u.Facing = Mathf.LerpAngle(u.Facing,heading,Clamp01(dt * (aurelia && u.Kind==1?5:9)));
+                u.Phase = (u.Phase + diff.Length() * (aurelia?.586f:.69f)) % 1;
+                u.Travel = aurelia? Min(1,u.Travel+6*dt):1;
             }
             u.Pos = Ground(p);
             if (p.DistanceSquaredTo(dest) < .001f) u.Next++;
         }
         else
         {
+                if (aurelia)u.Travel=Max(0,u.Travel-7*dt);
             u.Phase = (u.Phase + dt * .4f) % 1;
             if (u.Kind == 0 && u.Enemy is { Alive: true }) u.Facing = Mathf.LerpAngle(u.Facing, (u.Enemy.Point - u.Point).Angle(), Clamp01(dt * 6));
         }
@@ -242,6 +272,7 @@ internal partial class Battle
         Array.Fill(neighbors, -1);
         void Push(Fighter a, Vector2 p)
         {
+            if(aurelia && a.Kind==1 && OnBridge(a.Point) && Abs(BridgeLocal(a.Point).Y)<1.26f)p=TankLane(p);
             if (!nav.IsPointSolid(Cell(p)) && !a.Hold && Abs(p.X) < 82 && Abs(p.Y) < 82) a.Pos = Ground(p);
         }
         foreach (var a in units)
@@ -253,7 +284,7 @@ internal partial class Battle
                     {
                         var b = units[j];
                         Vector2 diff = a.Point - b.Point;
-                        float width = .79f + .94f * (a.Kind + b.Kind), sq = diff.LengthSquared();
+                        float width = .79f + (aurelia?1.27f:.94f) * (a.Kind + b.Kind), sq = diff.LengthSquared();
                         if (sq >= width * width) continue;
                         float dist = Sqrt(sq);
                         Vector2 away = dist < .001f ? Vector2.Right : diff / dist;
@@ -285,7 +316,7 @@ internal partial class Battle
                 {
                     if (!other.Alive || other.Team == u.Team) continue;
                     if (u.Kind == 0 && other.Kind == 2 && other.Pos.Y > 6) continue;
-                    float d = (u.Pos - other.Pos).LengthSquared() * (1 + ((other.Id * 17 + u.Id * 11) % 29) * .015f);
+                    float d = (u.Pos - other.Pos).LengthSquared() * (1 + ((other.Id * 17 + u.Id * 11) % 29) * (aurelia?.043f:.015f));
                     if (d < best) { best = d; u.Enemy = other; }
                 }
             }
@@ -311,6 +342,7 @@ internal partial class Battle
             Team = u.Team
         };
         shots.Add(s); launches++; u.Kick = 1;
+        if(aurelia) Cue(u.Kind==0?1:2,from);
         u.Reload = u.Kind == 0 ? Rnd(logic, 4.8f, 8.8f) : u.Kind == 1 ? Rnd(logic, 2, 3.9f) : .84f;
         FX(from, 3, .17f, u.Kind == 0 ? .76f : 1.6f);
     }
@@ -328,6 +360,13 @@ internal partial class Battle
     }
     void Blow(Vector3 p, float scale)
     {
+        if(aurelia)
+        {
+            Cue(3,p);
+            var floor=Ground(Xz(p));
+            if(floor.Y>.19f && p.Y-floor.Y<2.8f)
+                marks[lastMark++%marks.Length]=(floor,4.8f*scale,time);
+        }
         FX(p, 2, strait ? 1.23f : .83f, scale * 5); FX(p, 3, .45f, scale * 6);
         for (int j = 0; j < 4; j++)
             FX(p + new Vector3(Rnd(cosmetic, -1, 1), .55f, Rnd(cosmetic, -1, 1)) * scale, 0, Rnd(cosmetic, 2, 4), scale * 4.3f);
@@ -344,6 +383,7 @@ internal partial class Battle
     }
     void Hit(Shot s)
     {
+        if (s.Type==4) {ShellDamage(s.To);return;}
         if (s.Type == 1 || s.Type == 2) Blow(s.To, .66f);
         else FX(s.To, s.Type == 3 ? 3 : 1, .34f, 1.13f);
         var b = s.Structure;
@@ -383,6 +423,7 @@ internal partial class Battle
         foreach (var a in units)
         {
             a.Prev = a.Pos; a.Kick = Max(0, a.Kick - 4 * dt); a.Reload -= dt;
+            a.CachePose();
             if (!a.Alive)
             {
                 float prev = a.Death; a.Death += dt;
@@ -480,5 +521,6 @@ internal partial class Battle
             }
         }
         if (time >= nextScout) { nextScout = time + .26f; Scout(); }
+        if(aurelia)UpdateCampaign(dt);
     }
 }

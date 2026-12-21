@@ -8,7 +8,7 @@ using static System.MathF;
 namespace Farwater;
 internal partial class Battle
 {
-    bool testing, benchmark;
+    bool testing, benchmark, tour;
     int testFrame;
     string output;
     ulong lastUsec;
@@ -18,7 +18,8 @@ internal partial class Battle
     {
         var args = OS.GetCmdlineUserArgs();
         benchmark = args.Contains("--benchmark");
-        testing = benchmark || args.Contains("--check");
+        tour = aurelia && args.Contains("--tour");
+        testing = benchmark || tour || args.Contains("--check");
         if (!testing) return;
         // Windows can shrink the initial window to its desktop work area.
         if (args.Contains("--fullhd"))
@@ -30,7 +31,8 @@ internal partial class Battle
         Directory.CreateDirectory(output);
         Engine.MaxFps = 0; DisplayServer.WindowSetVsyncMode(DisplayServer.VSyncMode.Disabled);
         if (args.Contains("--economy")) SetQuality();
-        GD.Print($"TEST {RenderingServer.GetVideoAdapterName()} economy={economy} strait={strait}");
+        if (aurelia && args.Contains("--scaled")) ToggleRenderScale();
+        GD.Print($"TEST {RenderingServer.GetVideoAdapterName()} economy={economy} strait={strait} aurelia={aurelia} scaled={scaled}");
     }
     void Capture(string name)
     {
@@ -54,6 +56,7 @@ internal partial class Battle
             if (OS.GetCmdlineUserArgs().Contains("--fullhd"))
                 Require(frame.GetSize() == new Vector2I(1920, 1080), "full HD frame");
         }
+        if(tour){dt=Step; TourFrame(); return;}
         if (benchmark)
         {
             // Identical simulation snapshots across hardware and resolutions.
@@ -73,7 +76,7 @@ internal partial class Battle
                 GD.Print(report);
                 File.WriteAllText(Path.Combine(output, "summary.txt"), report);
                 File.WriteAllLines(Path.Combine(output, "timings.csv"), new[] { "frame,ms" }.Concat(times.Select((t, i) => FormattableString.Invariant($"{i + 61},{t:F4}"))));
-                GetTree().Quit();
+                if(aurelia)FinishGame(); else GetTree().Quit();
             }
             return;
         }
@@ -101,7 +104,7 @@ internal partial class Battle
                 break;
             case 8: Require(paused, "pause persists"); Action(Key.Space); break;
             case 10:
-                var p = Project(units[0].Pos);
+                var p = Project(units[aurelia?54:0].Pos);
                 using (var down = new InputEventMouseButton { ButtonIndex = MouseButton.Left, Position = p - new Vector2(65, 50), Pressed = true }) PlayerInput(down);
                 using (var up = new InputEventMouseButton { ButtonIndex = MouseButton.Left, Position = p + new Vector2(65, 50), Pressed = false }) PlayerInput(up);
                 Require(chosen.Count > 1 && chosen.All(a => a.Team == 0), "drag selection");
@@ -134,9 +137,14 @@ internal partial class Battle
             case 360: if (strait) { Capture("strike"); Require(effects.Any(f=>f.Style==2),"explosion clip"); } break;
             case 373: Capture("collapse"); Require(fallen > 0, "building destruction"); Action(Key.Home); if (!strait) Action(Key.F2); break;
             case 411: if (strait) Require(!nav.IsPointSolid(Cell(sites[6].Pos)),"cleared rubble"); break;
+            case 412: if(aurelia) Action(Key.F10); break;
+            case 418: if(aurelia) {Capture("scaled"); Action(Key.F10); Require(!scaled && GetViewport().Scaling3DScale==1,"3D resolution toggle");} break;
             case 422: Capture("field"); Require(units.Any(u => u.Kind == 2 && !u.Alive), "aircraft interception"); Action(Key.F2); Action(Key.H); break;
             case 435: Capture("help"); Action(Key.H); Action(Key.E); break;
             case 460:
+                // The rest of this check advances thousands of ticks without
+                // rendering or processing any corresponding audio buffers.
+                if(aurelia){muted=true; StopVoices();}
                 Require(passes > 0 && launches > 250, "flight and fire");
                 Require(units.All(u => u.Pos.IsFinite()), "finite positions");
                 Require(economy && !groundTufts.Node.Visible && variants.All(v => v.batch.Node.Multimesh.Mesh == v.light), "economy");
@@ -153,12 +161,53 @@ internal partial class Battle
                     Require(sites[2].Down,"manual collapse");
                 }
                 ResetBattle(); Require(fallen == 0 && chosen.Count == 0 && units.All(u => u.Alive), "restart");
+                if(aurelia){RunMissionChecks();break;}
                 var test = units[0];
-                test.Pos = Ground(new(-10, 0)); Select(test); Issue(new(11, 0));
+                test.Pos = Ground(aurelia?Across(0,-10):new(-10,0)); Select(test); Issue(aurelia?Across(0,11):new(11,0));
                 for (int j = 0; j < 230; j++) Tick(Step);
+                GD.Print($"Test unit position {test.Pos}, health {test.Hp}, path {test.Next}/{test.Route.Length}");
                 Require(test.Pos.X > Bend(0), "issued crossing traversed bridge");
                 GD.Print("ALL CHECKS PASSED"); GetTree().Quit(); break;
+            case 463:
+                Capture("result");
+                Require(hud.Press(screen*.5f+new Vector2(98,85)) && overtime && winner<0 && !paused,"continue after result");
+                ResetBattle();break;
+            case 466:
+                Require(hud.Press(new Vector2(screen.X*.5f-111,screen.Y-62)) && chosen.Count==5,"armor portrait");
+                Require(hud.Press(new Vector2(screen.X*.5f,38)) && chosen.All(u=>u.Queued),"bridge banner");
+                GD.Print("ALL CHECKS PASSED");FinishGame();break;
         }
+    }
+    // Reproducible in-engine footage. Capture using Godot's 30 fps movie writer.
+    void TourFrame()
+    {
+        int f=testFrame;
+        if(f==36)Action(Key.Key2);
+        if(f==56)Action(Key.Key5);
+        if(f==73)Volley();
+        if(f==85)Deselect();
+        if(f==110)cinema=true;
+        if(f>=110 && f<213)
+        {
+            float t=(f-110)/103f;
+            focus=new Vector2(-38+17*t,-12+4*t);
+            size=targetSize=30-3*t;
+        }
+        if(f>=213 && f<316)
+        {
+            var jet=units[312];
+            focus=jet.Point-new Vector2(0,(jet.Pos.Y-1)*.84f);
+            size=targetSize=27;
+        }
+        if(f>=316)
+        {
+            float t=Mathf.SmoothStep(0,1,Mathf.Clamp((f-391)/112f,0,1));
+            focus=sites[6].Pos.Lerp(Vector2.Zero,t);
+            size=targetSize=25+(Overview-25)*t;
+        }
+        if(f==504)Volley();
+        if(f==548)cinema=false;
+        if(f==605)FinishGame();
     }
     void Measure()
     {

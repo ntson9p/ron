@@ -139,14 +139,12 @@ internal static class Modern
     // glass, nacelles and exhaust rings have different curvature and tint.
     static void Span(Shape m,Vector3 a,Vector3 b,float r,float s,float depth,Color color)
     {
-        static Vector3 Ring(int i,float d) => new(0,Cos(i*Tau/12)*d,Sin(i*Tau/12));
-        Vector3 P(int i,float n)=>Ring(i,depth)*n;
-        for(int i=0;i<12;i++) m.Face(a+P(i,r),a+P(i+1,r),b+P(i+1,s),b+P(i,s),color);
+        m.Tube(a,b,r,s,color,14,depth);
     }
     public static Shape Falcon(int team)
     {
         Shape m=new();
-        Color sky=C(team==0?"a1afb4":"b9afa1"), trim=Paint(team), top=sky.Lightened(.183f);
+        Color sky=C(team==0?"9dacbb":"aca296"), trim=team==0?C("2857a0"):C("a73026"), top=sky.Lightened(.183f);
         void F(float a,float b,float r,float s,Color color,float up=0,float depth=.83f)=>
             Span(m,new(a,up,0),new(b,up,0),r,s,depth,color);
         F(-2.46f,-1.26f,.269f,.544f,Carbon);
@@ -158,6 +156,7 @@ internal static class Modern
         F(.983f,1.117f,.326f,.325f,Carbon,.32f,1.2f);
         F(1.117f,1.35f,.317f,.306f,Glass,.32f,1.2f);
         F(1.35f,1.793f,.306f,.04f,C("537783"),.32f,1.2f);
+        m.Beam(new(.61f,.527f,.14f),new(1.279f,.614f,.09f),.048f,C("fbe4ad"));
         foreach(int k in new[]{-1,1})
         {
             Vector3 V(float x,float y,float z)=>new(x,y,z*k);
@@ -173,6 +172,11 @@ internal static class Modern
             Wing(.67f,1.88f,-3.1f,-1.76f,-3.237f,-2.65f,.093f,sky);
             Wing(1.6f,1.88f,-3.19f,-2.464f,-3.237f,-2.65f,.102f,trim);
             Wing(.97f,1.095f,-1.446f,.82f,-1.446f,.69f,.087f,top);
+            Wing(1.17f,1.36f,-1.587f,.785f,-1.633f,.533f,.085f,trim);
+            Wing(1.36f,1.437f,-1.633f,.533f,-1.66f,.405f,.085f,Ivory);
+            m.Beam(V(1.23f,.072f,.83f),V(-1.29f,.072f,2.87f),.049f,top);
+            m.Beam(V(-1.53f,.092f,1.29f),V(-1.73f,.092f,2.46f),.046f,Carbon);
+            m.Beam(V(-1.911f,.096f,2.63f),V(-1.053f,.096f,2.63f),.058f,trim);
             void Engine(float a,float b,float r,float s,Color c) => Span(m,V(a,0,.621f),V(b,0,.621f),r,s,.936f,c);
             Engine(-2.668f,-2.303f,.222f,.312f,Carbon);
             Engine(-2.303f,-2.188f,.312f,.32f,Metal);

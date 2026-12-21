@@ -8,6 +8,7 @@ namespace Farwater;
 internal partial class Battle
 {
     readonly Batch[,] batches = new Batch[2, 4];
+    bool distant;
     Batch shadows, planes, smoke, streak, flashes, debris;
     Batch fireballs;
     MeshInstance3D veil;
@@ -39,10 +40,11 @@ internal partial class Battle
     }
     void CreateView()
     {
+        if(aurelia)foot=Mat("aurelia/guard");
         for (int i = 0; i < 2; i++)
         {
-            batches[i, 0] = new(this, (strait ? Modern.Rifleman(i) : Models.Soldier(i)).Mesh(foot), 150, "Rifles" + i);
-            Variant(batches[i, 0], Models.LightSoldier(i).Mesh(foot));
+            batches[i, 0] = new(this, (aurelia ? Guard.Infantry(i,false) : strait ? Modern.Rifleman(i) : Models.Soldier(i)).Mesh(foot), 150, "Rifles" + i);
+            Variant(batches[i, 0], (aurelia ? Guard.Infantry(i,true) : Models.LightSoldier(i)).Mesh(foot));
             batches[i, 1] = new(this, (strait ? Modern.ArmourUnit(i, false) : Models.Tank(i, false)).Mesh(solid), 5, "Hull" + i);
             batches[i, 2] = new(this, (strait ? Modern.Falcon(i) : Models.Flyer(i)).Mesh(solid), 3, "Kestrel" + i);
             batches[i, 3] = new(this, (strait ? Modern.ArmourUnit(i, true) : Models.Tank(i, true)).Mesh(solid), 5, "Gun" + i);
@@ -129,6 +131,11 @@ internal partial class Battle
     }
     void RenderBattle(float alpha)
     {
+        if(aurelia && !economy && distant!=(size>43))
+        {
+            distant=size>43;
+            foreach(var v in variants)v.batch.Node.Multimesh.Mesh=distant?v.light:v.detail;
+        }
         CullView();
         river.SetShaderParameter("clock_time", time); flag.SetShaderParameter("clock_time", time);
         Vector2 bounds = Delta(screen * .5f) + new Vector2(6, 9);
@@ -170,7 +177,8 @@ internal partial class Battle
             if (a.Kind != 2 && (Abs(a.Pos.X - focus.X) > bounds.X || Abs(a.Pos.Z - focus.Y) > bounds.Y)) continue;
             if (a.Team == 1 && !Seen(a.Point)) continue;
             Vector3 pos = a.Prev.Lerp(a.Pos, alpha);
-            var basis = Yaw(a.Facing);
+            float yaw=aurelia ? Mathf.LerpAngle(a.LastYaw,a.Facing,alpha):a.Facing;
+            var basis = Yaw(yaw);
             Color shade = a.Alive ? White() : C("6f6461");
             if (a.Kind == 0)
             {
@@ -179,22 +187,32 @@ internal partial class Battle
                     if (a.Death > 4.8f) continue;
                     basis *= new Basis(Vector3.Back, Clamp01(a.Death * 2.42f) * 1.51f); pos.Y += .12f;
                 }
-                batches[a.Team, 0].Add(new(basis, pos), shade, new Color(a.Phase, a.Travel, a.Kick, 1));
+                float cycle=aurelia?Mathf.Lerp(a.LastPhase,a.Phase+(a.Phase<a.LastPhase?1:0),alpha):a.Phase;
+                batches[a.Team, 0].Add(new(basis, pos), shade, new Color(cycle%1,a.Travel,a.Kick,a.Id%3==0?1:0));
                 shadows.Add(Shadow(pos + new Vector3(.37f, 0, -.28f), 2.02f, 1.39f));
             }
             else if (a.Kind == 1)
             {
-                batches[a.Team, 1].Add(new(basis, pos), shade);
+                var incline=Basis.Identity;
+                if(aurelia)
+                {
+                    var span=Xz(basis.X)*1.61f;
+                    float dh=Ground(Xz(pos)+span).Y-Ground(Xz(pos)-span).Y;
+                    incline=new Basis(basis.Z,Mathf.Clamp(Atan2(dh,3.22f),-.228f,.228f));
+                    if(a.Alive && a.Travel>.5f)pos.Y+=.023f*Sin(a.Phase*Tau);
+                }
+                batches[a.Team, 1].Add(new(incline*basis, pos), shade);
                 float k = a.Alive ? 0 : Clamp01(a.Death * 1.64f);
                 Vector3 basePos = pos + new Vector3(k * .88f, 1 + .97f * Sin(k * PI) - k * .43f, k * .64f);
-                batches[a.Team, 3].Add(new(Yaw(a.Turret) * new Basis(Vector3.Right, k * 1.14f), basePos), shade);
+                var turret=incline*Yaw(aurelia?Mathf.LerpAngle(a.LastGun,a.Turret,alpha):a.Turret);
+                batches[a.Team, 3].Add(new(turret * new Basis(Vector3.Right, k * 1.14f), basePos-turret.X*(aurelia?a.Kick*.153f:0)), shade);
                 shadows.Add(Shadow(pos, 5.56f, 4.68f));
                 if (strait) shadows.Add(Shadow(pos+new Vector3(.6f,.097f,-.32f),6.62f,5.13f));
             }
             else
             {
                 if (!a.Alive && a.Death >= 1.12f) continue;
-                basis *= new Basis(Vector3.Back, a.Pitch) * new Basis(Vector3.Right, a.Roll);
+                basis *= new Basis(Vector3.Back, Mathf.Lerp(a.LastPitch,a.Pitch,alpha)) * new Basis(Vector3.Right,Mathf.Lerp(a.LastRoll,a.Roll,alpha));
                 batches[a.Team, 2].Add(new(basis, pos), shade);
                 var p = Xz(pos) + new Vector2(.42f, -.25f) * pos.Y;
                 var at = Ground(p); at.Y = Max(.045f, at.Y);
@@ -245,6 +263,25 @@ internal partial class Battle
             Color tint = s.Team == 0 ? C("31e9ff") : C("ff5124");
             if (s.Type == 3)
             {
+                if(aurelia)
+                {
+                    float t=Clamp01((s.T-Step*(1-alpha))/s.Life);
+                    float start=Clamp01(t*1.35f-.35f);
+                    float end=Clamp01(t*1.35f);
+                    var head=s.From.Lerp(s.To,end);
+                    var tail=s.From.Lerp(s.To,start);
+                    // The broad halo decays behind a moving, white-hot core.
+                    tint.A=.16f*(1-t);
+                    Beam(s.From,head,Max(.34f,5/orderScale),tint);
+                    tint.A=.24f;
+                    Beam(tail,head,Max(1.56f,25/orderScale),tint);
+                    tint.A=.95f;
+                    Beam(tail,head,Max(.46f,8/orderScale),tint);
+                    flashes.Add(Billboard(head,1.67f),tint);
+                    if(t<.26f)flashes.Add(Billboard(s.From,2.6f-t*8),tint);
+                    if(t>.74f)flashes.Add(Billboard(s.To,2.2f+1.12f*Sin(t*13)),tint);
+                    continue;
+                }
                 float fade = 1 - .69f * s.T / s.Life; tint.A = fade;
                 Beam(s.From, s.To, Max(.58f, 10 / orderScale), tint);
                 flashes.Add(Billboard(s.From, 1.63f), tint);

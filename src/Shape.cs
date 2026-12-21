@@ -12,11 +12,37 @@ internal class Shape
     readonly List<Vector2> uv = new();
     readonly List<Color> colors = new();
     public float Joint;
+    // Shared, smooth normals around tapered elliptical loops. Only the end
+    // caps need separate vertices. UV.x selects a joint for the gait shader.
+    public void Tube(Vector3 a, Vector3 b, float r0, float r1, Color albedo, int sides=6, float depth=1)
+    {
+        var axis=(b-a).Normalized();
+        var tangent=axis.Cross(Abs(axis.Z)>.91f ? Vector3.Right:Vector3.Back).Normalized();
+        var across=tangent.Cross(axis);
+        int start=points.Count;
+        void Add(Vector3 v,Vector3 n) {points.Add(v);normals.Add(n);colors.Add(albedo);uv.Add(new(Joint,0));}
+        Vector3 U(int i, float ratio) => Cos(i*Tau/sides)*tangent+Sin(i*Tau/sides)*across*ratio;
+        for(int i=0;i<sides;i++)
+        {
+            var d=U(i,depth); var n=(U(i,1/depth)+axis*((r0-r1)/(a-b).Length())).Normalized();
+            Add(a+r0*d,n); Add(b+r1*d,n);
+        }
+        for(int i=0;i<sides;i++)
+        {
+            int u=start+i*2, v=start+(i+1)%sides*2;
+            indices.Add(u);indices.Add(u+1);indices.Add(v);
+            indices.Add(v);indices.Add(u+1);indices.Add(v+1);
+            if(i==0 || i==sides-1)continue;
+            indices.Add(start);indices.Add(u);indices.Add(v);
+            indices.Add(start+1);indices.Add(v+1);indices.Add(u+1);
+        }
+    }
+    readonly List<int> indices=new();
     public static Color C(string hex) => new Color(hex);
     public void Tri(Vector3 a, Vector3 b, Vector3 c, Color col)
     {
         var n = (b - a).Cross(c - a).Normalized();
-        void Add(Vector3 p) { points.Add(p); normals.Add(n); uv.Add(new(Joint, 0)); colors.Add(col); }
+        void Add(Vector3 p) { indices.Add(points.Count); points.Add(p); normals.Add(n); uv.Add(new(Joint, 0)); colors.Add(col); }
         Add(a); Add(b); Add(c);
     }
     public void Face(Vector3 a, Vector3 b, Vector3 c, Vector3 d, Color col)
@@ -73,6 +99,7 @@ internal class Shape
         var arrays = new Godot.Collections.Array();
         arrays.Resize((int)Godot.Mesh.ArrayType.Max);
         arrays[(int)Godot.Mesh.ArrayType.Vertex] = points.ToArray();
+        arrays[(int)Godot.Mesh.ArrayType.Index] = indices.ToArray();
         arrays[(int)Godot.Mesh.ArrayType.Normal] = normals.ToArray();
         arrays[(int)Godot.Mesh.ArrayType.Color] = colors.ToArray();
         arrays[(int)Godot.Mesh.ArrayType.TexUV] = uv.ToArray();

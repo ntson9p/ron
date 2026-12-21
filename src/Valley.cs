@@ -9,19 +9,27 @@ namespace Farwater;
 internal partial class Battle
 {
     const float Tilt = .59f;
-    static float Bend(float z) => .16f * z + 4 * Cos(.09f * z) + 2 * Sin(.055f * z);
-    static float Bank(float z) => 4.35f + .62f * Cos(.215f * z) + .43f * Sin(.47f * z);
+    float Bend(float z) => aurelia ? -.415f*z + 2.38f*Sin(.13f*z) - 1.52f*Sin(.21f*z)
+        : .16f * z + 4 * Cos(.09f * z) + 2 * Sin(.055f * z);
+    float Bank(float z) => aurelia ? 6.69f-1.42f*Cos(z*.21667f)+.38f*Sin(z*.66f)+.17f*Sin(z*1.47f)
+        : 4.35f + .62f * Cos(.215f * z) + .43f * Sin(.47f * z);
     static float Clamp01(float t) => Mathf.Clamp(t, 0, 1);
-    static float Land(float x, float z)
+    float Land(float x, float z)
     {
+        if (aurelia) return Ridge(x,z);
         float f = Clamp01((Max(Abs(x), Abs(z)) - 43) * .045f);
         return .4f + .17f * Sin(x * .23f) * Cos(z * .24f) + f * (1.4f + 1.95f * Sin(x * .16f + z * .035f) + 2.26f * Cos(z * .195f)) * Clamp01((Abs(x - Bend(z)) - 7) / 15)
             - 1.15f * Clamp01((Bank(z) + .94f - Abs(x - Bend(z))) * .76f);
     }
     static int Span(float z) => Math.Clamp((int)Round(z / 29), -1, 1) * 29;
-    static bool OnBridge(Vector2 p) => Abs(p.Y - Span(p.Y)) <= 3.03f && Abs(p.X - Bend(Span(p.Y))) <= 9.01f;
-    static Vector3 Ground(Vector2 p)
+    bool OnBridge(Vector2 p) => aurelia ? OnArch(BridgeLocal(p)) : Abs(p.Y - Span(p.Y)) <= 3.03f && Abs(p.X - Bend(Span(p.Y))) <= 9.01f;
+    Vector3 Ground(Vector2 p)
     {
+        if (aurelia)
+        {
+            var local=BridgeLocal(p);
+            return new(p.X,OnArch(local) ? Deck(local.X) : Ridge(p.X,p.Y),p.Y);
+        }
         float y = Land(p.X, p.Y);
         if (OnBridge(p)) y = Max(y, .88f - .4f * Pow(Abs(p.X - Bend(Span(p.Y))) / 9, 2));
         return new(p.X, y, p.Y);
@@ -103,7 +111,8 @@ internal partial class Battle
         arrays[(int)Mesh.ArrayType.Vertex] = points; arrays[(int)Mesh.ArrayType.Index] = idx;
         arrays[(int)Mesh.ArrayType.TexUV] = tex; arrays[(int)Mesh.ArrayType.Color] = cols;
         var mesh = new ArrayMesh(); mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arrays);
-        if (strait) CoastSurface();
+        if (aurelia) ValleyFloor();
+        else if (strait) CoastSurface();
         else river.SetShaderParameter("turf", GD.Load<Texture2D>("res://assets/meadow.png"));
         mesh.SurfaceSetMaterial(0, river);
         Put(mesh, "Lowlands", Transform3D.Identity);
@@ -140,7 +149,7 @@ internal partial class Battle
         solid = Mat("solid"); foot = Mat("solid"); flag = Mat("solid");
         if (strait) { solid.SetShaderParameter("weathered",true); foot.SetShaderParameter("weathered",true); }
         foot.SetShaderParameter("infantry", true); flag.SetShaderParameter("standard", true);
-        river = Mat(strait ? "strait/waterfront" : "river");
+        river = Mat(aurelia ? "aurelia/valley" : strait ? "strait/waterfront" : "river");
         haze = Mat("overlay"); blast = Mat("overlay"); glow = Mat("overlay");
         haze.SetShaderParameter("sheet", GD.Load<Texture2D>("res://assets/shade.png"));
         blast.SetShaderParameter("sheet", GD.Load<Texture2D>("res://assets/bursts.png"));
@@ -154,8 +163,10 @@ internal partial class Battle
         for (int z = -82; z <= 82; z++) for (int x = -82; x <= 82; x++)
             {
                 bool wall = Abs(x - Bend(z)) <= Bank(z) + .83f && Abs(z - Span(z)) > 2;
+                if(aurelia) wall = Abs(x-Bend(z)) < Bank(z)+.83f && !OnArch(BridgeLocal(new(x,z)),2.15f);
                 nav.SetPointSolid(new(x, z), wall);
             }
+        if (aurelia) { DressValley(); return; }
         if (strait) { CoastScenery(); return; }
         foreach (int z in new[] { -29, 0, 29 }) Bridge(z);
         var rng = new Random(661);
@@ -225,6 +236,12 @@ internal partial class Battle
     {
         int r = Footprint(site);
         for (int x = -r; x <= r; x++) for (int z = -r; z <= r; z++)
-                if (x * x + z * z <= (r + .55f) * (r + .55f)) nav.SetPointSolid(Cell(site.Pos + new Vector2(x, z)), block);
+                if (x * x + z * z <= (r + .55f) * (r + .55f))
+                {
+                    var cell = Cell(site.Pos + new Vector2(x, z));
+                    if (!block && aurelia && (permanent.Contains(cell) || sites.Exists(other => other != site && (!other.Down || other.Age < 2 || other.Age >= 16) &&
+                        other.Pos.DistanceSquaredTo(cell) <= Pow(Footprint(other)+.55f,2)))) continue;
+                    nav.SetPointSolid(cell, block);
+                }
     }
 }

@@ -35,6 +35,7 @@ internal partial class Battle
             b.Art = lot.art;
             b.Width = lot.width;
         }
+        if(aurelia) LayoutValley();
         // Rigid facade sections follow staggered paths sampled at 30 Hz.
         for (int j = 0; j < 7; j++)
         for (int f = 0; f <= 60; f++)
@@ -132,7 +133,8 @@ internal partial class Battle
         center.Y=Max(.07f,center.Y);
         var front=center+Vector3.Back*w*.31f;
         float h = w*(b.Down ? 1 : build);
-        var home=Upright(front,w,h,bottoms[id]);
+        float baseY=aurelia?valleyFeet[id]:bottoms[id];
+        var home=Upright(front,w,h,baseY);
         float intensity=b.Down ? Clamp01(1-b.Age*.83f) : build;
         var tint=b.Team==0 ? new Color(.98f,1,1) : new Color(1,.966f,.91f);
         tint=tint.Darkened(.22f*Clamp01(1-b.Hp/965));
@@ -145,14 +147,15 @@ internal partial class Battle
         if (b.Down && b.Age>.32f || !b.Down && build<.7f)
         {
             float reveal=b.Down ? Clamp01((b.Age-.32f)*1.7f) : 1-build/.7f;
-            district[1].Add(Upright(front+new Vector3(0,.02f,.04f),w,w*.8f*reveal,.85f),White(.99f),Index(10));
+            district[1].Add(Upright(front+new Vector3(0,.02f,.04f),w,w*.8f*reveal,aurelia?.97f:.85f),White(.99f),Index(aurelia?11:10));
         }
         if(intensity>0 && !economy)
-            cast[sheet].Add(Cast(center+Vector3.Back*w*.16f,w,w*intensity,bottoms[id]),White(.46f),Index(id));
+            cast[sheet].Add(Cast(center+Vector3.Back*w*.16f,w,w*intensity,baseY),White(.46f),Index(id));
         shadows.Add(Shadow(center+new Vector3(w*.05f,.16f,.04f*w),w*1.65f,w*1.59f),White(.99f));
     }
     void FlushCoast()
     {
+        foreach(var mat in leaves)mat.SetShaderParameter("clock_time",time);
         foreach(var layer in district) layer.Flush();
         foreach(var layer in cast) layer.Flush();
     }

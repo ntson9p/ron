@@ -18,16 +18,25 @@ internal partial class Battle : Node3D
     Fighter follow;
     int currentFps;
     const float Step = 1f / 30;
-    bool strait;
-    float Overview => strait ? 51 : 58;
+    bool strait, aurelia;
+    bool scaled;
+    void ToggleRenderScale()
+    {
+        scaled=!scaled;
+        GetViewport().Scaling3DScale=scaled?.75f:1;
+        Message(scaled?"3D resolution   /   75%":"3D resolution   /   100%");
+    }
+    float Overview => aurelia ? 56 : strait ? 51 : 58;
     public override void _Ready()
     {
         strait = !OS.GetCmdlineUserArgs().Contains("--classic");
-        if (strait) GetWindow().Title = "Farwater  /  Azure Strait";
+        aurelia = strait && !OS.GetCmdlineUserArgs().Contains("--strait");
+        if (strait) GetWindow().Title = aurelia ? "Farwater  •  The Aurelia Campaign" : "Farwater  /  Azure Strait";
         Engine.MaxFps = 60;
         camera = new Camera3D { Projection = Camera3D.ProjectionType.Orthogonal, Size = size, Current = true, Near = .1f, Far = 340 };
         AddChild(camera);
         MakeForces(); Landscape(); CreateView();
+        if(aurelia) SoundBank();
         hud = new Hud { Game = this, MouseFilter = Control.MouseFilterEnum.Ignore };
         var layer = new CanvasLayer(); AddChild(layer); layer.AddChild(hud); hud.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
         ResetBattle(); InitDiagnostics();
@@ -60,7 +69,12 @@ internal partial class Battle : Node3D
             pan = pan.Lerp(move.Normalized() * size * .81f, 1 - Exp(-15 * dt));
             focus += pan * dt;
         }
-        if (follow is { Alive: true }) focus = focus.Lerp(follow.Point, 1 - Exp(-5 * dt));
+        if (follow is { Alive: true })
+        {
+            var aim=follow.Point;
+            if(aurelia) aim.Y-=(follow.Pos.Y-1)*.84f;
+            focus = focus.Lerp(aim, 1 - Exp(-5 * dt));
+        }
         else follow = null;
         float limit = Min(86, 170 * screen.Y / screen.X);
         targetSize = Mathf.Clamp(targetSize, 16, Max(limit, 16));
@@ -121,6 +135,7 @@ internal partial class Battle : Node3D
     void SetQuality()
     {
         economy = !economy;
+        distant=false;
         foreach (var v in variants) v.batch.Node.Multimesh.Mesh = economy ? v.light : v.detail;
         groundTufts.Node.Visible = !economy;
         if (strait)
@@ -132,6 +147,20 @@ internal partial class Battle : Node3D
     }
     void Action(Key key)
     {
+        if(aurelia)
+        {
+            if(key==Key.M){muted=!muted;if(muted)StopVoices(); Message(muted?"Sound off":"Sound on");return;}
+            if(key==Key.F10){ToggleRenderScale();return;}
+            if(winner>=0 && key==Key.Enter){winner=-1;overtime=true;paused=false;return;}
+            if(winner>=0 && key!=Key.R && key!=Key.F11)return;
+            if(targeting && key==Key.Escape){targeting=false;return;}
+            if(!help)
+            {
+                if(key==Key.G){targeting=time>=supportReady && !targeting; if(time<supportReady)Message("Barrage reloading"); return;}
+                if(key==Key.Q){CallReserves();return;}
+                if(key==Key.Key4 || key==Key.Key5 || key==Key.Key6){BridgeCommand((int)key-(int)Key.Key4);return;}
+            }
+        }
         if (key == Key.H || key == Key.F1) { help = !help; return; }
         if (key == Key.Escape) { if (help) help = false; else if (cinema) cinema = false; else { follow = null; Deselect(); } return; }
         if (help) return;
@@ -154,8 +183,8 @@ internal partial class Battle : Node3D
             case Key.Key1: SelectKind(0); break;
             case Key.Key2: SelectKind(1); break;
             case Key.Key3: SelectKind(2); break;
-            case Key.Home: focus = Vector2.Zero; follow = null; targetSize = Overview; break;
-            case Key.J: if (strait) { follow = null; focus = new(-35, -11); targetSize = 29; } break;
+            case Key.Home: focus = Vector2.Zero; follow = null; targetSize = Overview; mouse=Vector2.Zero; break;
+            case Key.J: if (strait) { follow = null; focus = new(-35, -11); targetSize = 29; mouse=Vector2.Zero; } break;
             case Key.B:
                 var b = PickSite(mouse) ?? sites.FirstOrDefault(t => !t.Down && t.Team == 1 && Seen(t.Pos));
                 if (b != null) Wreck(b); break;
@@ -192,6 +221,13 @@ internal partial class Battle : Node3D
         if (!mb.Pressed) return;
         if (help) { help = false; return; }
         if (!cinema && mb.ButtonIndex == MouseButton.Left && hud.Press(mouse)) return;
+        if (winner>=0) return;
+        if(targeting && mb.ButtonIndex==MouseButton.Right){targeting=false;return;}
+        if(aurelia && !cinema && hud.OverPanel(mouse))return;
+        if(targeting && mb.ButtonIndex==MouseButton.Left)
+        {
+            Bombard(!cinema && hud.Chart.HasPoint(mouse)?((mouse-hud.Chart.Position)/hud.Chart.Size-Vector2.One*.5f)*176:World(mouse));return;
+        }
         if (!cinema && hud.Chart.HasPoint(mouse) && (mb.ButtonIndex == MouseButton.Right || mb.ButtonIndex == MouseButton.Left))
         {
             mapDrag = mb.ButtonIndex == MouseButton.Left; OnChart(mouse, !mapDrag); return;
@@ -209,21 +245,24 @@ internal partial class Battle : Node3D
     }
     public override void _Process(double delta)
     {
+        if (closing)return;
         float dt = Min((float)delta, .13f);
         Measure();
         if (testing)
         {
             try { CheckFrame(ref dt); }
             catch (Exception e) { GD.PushError(e.ToString()); GetTree().Quit(1); return; }
+            if(closing)return;
         }
         toastTime -= dt;
         if (!paused)
         {
             carry += dt * pace;
-            while (carry >= Step) { Tick(Step); carry -= Step; }
+            while (carry >= Step && !paused) { Tick(Step); carry -= Step; }
         }
         PanAndZoom(dt);
         RenderBattle(carry / Step);
+        if(aurelia) Atmosphere();
         currentFps = (int)Engine.GetFramesPerSecond();
         hud.QueueRedraw();
     }

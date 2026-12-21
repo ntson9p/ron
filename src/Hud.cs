@@ -25,7 +25,11 @@ internal partial class Battle
         string tip;
         float W => Size.X;
         float H => Size.Y;
-        public override void _Ready() { map = GD.Load<Texture2D>("res://assets/chart.png"); }
+        public override void _Ready()
+        {
+            map=Game.aurelia ? Game.fieldChart : GD.Load<Texture2D>("res://assets/chart.png");
+            if(Game.aurelia) TextureFilter=TextureFilterEnum.LinearWithMipmaps;
+        }
         void Words(string str, float x, float y, int pt, Color col, bool fancy = false, float width = -1)
         {
             DrawString(fancy ? title : text, new(x, y), str, width < 0 ? HorizontalAlignment.Left : HorizontalAlignment.Center, width, pt, col);
@@ -52,7 +56,7 @@ internal partial class Battle
         }
         internal bool Press(Vector2 p)
         {
-            foreach (var b in buttons) if (b.rect.HasPoint(p)) { Game.Action(b.key); return true; }
+            for(int n=buttons.Count-1;n>=0;n--) if (buttons[n].rect.HasPoint(p)) { Game.Action(buttons[n].key); return true; }
             return false;
         }
         Vector2 ToChart(Vector2 p) => Chart.Position + (p / 176 + Vector2.One * .5f) * Chart.Size;
@@ -139,7 +143,7 @@ internal partial class Battle
         {
             foreach (var a in Game.chosen)
             {
-                var p = Game.Project(Ground(a.Point));
+                var p = Game.Project(Game.Ground(a.Point));
                 if (a.Kind == 2)
                 {
                     var top = Game.Project(a.Pos); DrawDashedLine(p, top, white, 1.3f, 5f); Ring(top, Game.orderScale * 3.3f, blue);
@@ -152,7 +156,7 @@ internal partial class Battle
                     DrawRect(new(k + Vector2.One, new Vector2(24 * a.Hp / a.MaxHp, 2)), blue);
                 }
             }
-            if (Game.orderTime > 0) Ring(Game.Project(Ground(Game.marker)), Game.orderScale * (1 + Game.orderTime * 2.2f), gold);
+            if (Game.orderTime > 0) Ring(Game.Project(Game.Ground(Game.marker)), Game.orderScale * (1 + Game.orderTime * 2.2f), gold);
             if (Game.dragging)
             {
                 var r = new Rect2(Game.dragFrom, Game.mouse - Game.dragFrom).Abs();
@@ -255,6 +259,7 @@ internal partial class Battle
         {
             buttons.Clear(); tip = "";
             if (Game == null || Game.cinema) return;
+            if(Game.aurelia){CampaignHud();return;}
             Field(); DrawChart(); Commands(); Header(); Overlay();
         }
     }
