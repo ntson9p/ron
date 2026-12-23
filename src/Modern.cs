@@ -144,7 +144,7 @@ internal static class Modern
     public static Shape Falcon(int team)
     {
         Shape m=new();
-        Color sky=C(team==0?"9dacbb":"aca296"), trim=team==0?C("2857a0"):C("a73026"), top=sky.Lightened(.183f);
+          Color sky=C(team==0?"828d94":"928b80"), trim=team==0?C("2e435a"):C("6e3b2f"), top=sky.Lightened(.12f);
         void F(float a,float b,float r,float s,Color color,float up=0,float depth=.83f)=>
             Span(m,new(a,up,0),new(b,up,0),r,s,depth,color);
         F(-2.46f,-1.26f,.269f,.544f,Carbon);

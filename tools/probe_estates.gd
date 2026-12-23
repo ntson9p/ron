@@ -1,7 +1,7 @@
 extends SceneTree
 
 # Run with Godot .NET --path . --script res://tools/probe_estates.gd
-const OUT = "res://build/probe/"
+const OUT = "res://build/meridian-probe/"
 var game
 var cam: Camera3D
 var land: MeshInstance3D

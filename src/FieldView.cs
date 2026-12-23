@@ -40,13 +40,14 @@ internal partial class Battle
     }
     void CreateView()
     {
-        if(aurelia)foot=Mat("aurelia/guard");
+        if(aurelia)MakeWalkers();
         for (int i = 0; i < 2; i++)
         {
-            batches[i, 0] = new(this, (aurelia ? Guard.Infantry(i,false) : strait ? Modern.Rifleman(i) : Models.Soldier(i)).Mesh(foot), 150, "Rifles" + i);
-            Variant(batches[i, 0], (aurelia ? Guard.Infantry(i,true) : Models.LightSoldier(i)).Mesh(foot));
-            batches[i, 1] = new(this, (strait ? Modern.ArmourUnit(i, false) : Models.Tank(i, false)).Mesh(solid), 5, "Hull" + i);
             batches[i, 2] = new(this, (strait ? Modern.Falcon(i) : Models.Flyer(i)).Mesh(solid), 3, "Kestrel" + i);
+            if(aurelia)continue;
+            batches[i, 0] = new(this, (strait ? Modern.Rifleman(i) : Models.Soldier(i)).Mesh(foot), 150, "Rifles" + i);
+            Variant(batches[i, 0], Models.LightSoldier(i).Mesh(foot));
+            batches[i, 1] = new(this, (strait ? Modern.ArmourUnit(i, false) : Models.Tank(i, false)).Mesh(solid), 5, "Hull" + i);
             batches[i, 3] = new(this, (strait ? Modern.ArmourUnit(i, true) : Models.Tank(i, true)).Mesh(solid), 5, "Gun" + i);
         }
         var buildings = Mat("solid"); buildings.SetShaderParameter("facade", true);
@@ -64,7 +65,7 @@ internal partial class Battle
             }
             if (b.Kind == 2) b.Banner = Put(Models.Banner(b.Team).Mesh(flag), "Colours", At(home.Origin + Vector3.Up * 11.48f));
         }
-        shadows = new(this, Card(haze, true), 400, "Contact");
+        shadows = new(this, Card(haze, true), 700, "Contact");
         planes = new(this, Card(Mat("airshadow"), true), 5, "AircraftSilhouettes");
         var brick = new Shape();
         brick.Box(0, 0, 0, .51f, .31f, .35f, C("ad8359"));
@@ -131,9 +132,9 @@ internal partial class Battle
     }
     void RenderBattle(float alpha)
     {
-        if(aurelia && !economy && distant!=(size>43))
+        if(aurelia && !economy && distant!=(size>32))
         {
-            distant=size>43;
+            distant=size>32;
             foreach(var v in variants)v.batch.Node.Multimesh.Mesh=distant?v.light:v.detail;
         }
         CullView();
@@ -180,6 +181,7 @@ internal partial class Battle
             Vector3 pos = a.Prev.Lerp(a.Pos, alpha);
             float yaw=aurelia ? Mathf.LerpAngle(a.LastYaw,a.Facing,alpha):a.Facing;
             var basis = Yaw(yaw);
+            if(aurelia && a.Kind!=2){Walk(a,pos,basis,alpha);continue;}
             Color shade = a.Alive ? White() : C("6f6461");
             if (a.Kind == 0)
             {
@@ -229,7 +231,8 @@ internal partial class Battle
             }
         }
         if (strait) FlushCoast();
-        foreach (var batch in batches) batch.Flush();
+        foreach (var batch in batches) batch?.Flush();
+        if(aurelia){foreach(var part in rigs)part.Flush();walkerShadows.Flush();}
         shadows.Flush(); planes.Flush(); debris.Flush();
         int index = 0;
         foreach (var f in effects)

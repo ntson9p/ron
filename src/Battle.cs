@@ -31,7 +31,8 @@ internal partial class Battle : Node3D
     {
         strait = !OS.GetCmdlineUserArgs().Contains("--classic");
         aurelia = strait && !OS.GetCmdlineUserArgs().Contains("--strait");
-        if (strait) GetWindow().Title = aurelia ? "Farwater  •  The Aurelia Campaign" : "Farwater  /  Azure Strait";
+        massBattle=OS.GetCmdlineUserArgs().Contains("--stress");
+        if (strait) GetWindow().Title = aurelia ? "Farwater  •  Iron Meridian" : "Farwater  /  Azure Strait";
         Engine.MaxFps = 60;
         camera = new Camera3D { Projection = Camera3D.ProjectionType.Orthogonal, Size = size, Current = true, Near = .1f, Far = 340 };
         AddChild(camera);
@@ -72,12 +73,12 @@ internal partial class Battle : Node3D
         if (follow is { Alive: true })
         {
             var aim=follow.Point;
-            if(aurelia) aim.Y-=(follow.Pos.Y-1)*.84f;
+            if(aurelia) aim.Y-=follow.Kind==2?(follow.Pos.Y-1)*.84f:(follow.Pos.Y+1.66f)/Tan(Tilt);
             focus = focus.Lerp(aim, 1 - Exp(-5 * dt));
         }
         else follow = null;
         float limit = Min(86, 170 * screen.Y / screen.X);
-        targetSize = Mathf.Clamp(targetSize, 16, Max(limit, 16));
+        targetSize = Mathf.Clamp(targetSize, aurelia?8.5f:16, Max(limit, 16));
         var before = World(mouse);
         size = Mathf.Lerp(size, targetSize, 1 - Exp(-14 * dt));
         if (follow == null && mouse != Vector2.Zero && !dragging && !panning) focus += before - World(mouse);
@@ -92,7 +93,7 @@ internal partial class Battle : Node3D
     void SelectKind(int kind)
     {
         Deselect(); foreach (var a in units) if (a.Kind == kind) Select(a);
-        Message(chosen.Count + "  /  " + new[] { "Rifles", "Armour", "Air wing" }[kind]);
+        Message(chosen.Count + "  /  " + (aurelia?new[] {"Lancers","Titans","Air wing"}:new[] { "Rifles", "Armour", "Air wing" })[kind]);
     }
     Fighter Pick(Vector2 p, int side)
     {
@@ -100,8 +101,8 @@ internal partial class Battle : Node3D
         foreach (var a in units)
         {
             if (!a.Alive || a.Team != side || side == 1 && !Seen(a.Point)) continue;
-            float r = Max(10, orderScale * (a.Kind == 0 ? .81f : 1.88f));
-            float d = p.DistanceSquaredTo(Project(a.Pos + Vector3.Up * (a.Kind == 2 ? 0 : .76f)));
+            float r = Max(10, orderScale * (aurelia && a.Kind!=2 ? 2.39f*RigScale(a):a.Kind==0?.81f:1.88f));
+            float d = p.DistanceSquaredTo(Project(a.Pos + Vector3.Up * (aurelia?HitHeight(a)*.76f:a.Kind==2?0:.76f)));
             if (d < r * r && d < closest) { closest = d; picked = a; }
         }
         return picked;
@@ -124,7 +125,7 @@ internal partial class Battle : Node3D
             var a = Pick(mouse, 0);
             if (a != null) Select(a);
         }
-        else foreach (var a in units) if (zone.HasPoint(Project(a.Pos + Vector3.Up * .7f))) Select(a);
+        else foreach (var a in units) if (zone.HasPoint(Project(a.Pos + Vector3.Up * (aurelia?HitHeight(a)*.76f:.7f)))) Select(a);
     }
     void Speed() { pace = pace >= 2 ? .5f : pace * 2; paused = false; }
     void FlyCam()
@@ -164,6 +165,11 @@ internal partial class Battle : Node3D
         if (key == Key.H || key == Key.F1) { help = !help; return; }
         if (key == Key.Escape) { if (help) help = false; else if (cinema) cinema = false; else { follow = null; Deselect(); } return; }
         if (help) return;
+        if(aurelia && key>=Key.F3 && key<=Key.F8)
+        {
+            Visit((int)key-(int)Key.F3);
+            return;
+        }
         switch (key)
         {
             case Key.Space: paused = !paused; break;
@@ -189,6 +195,30 @@ internal partial class Battle : Node3D
                 var b = PickSite(mouse) ?? sites.FirstOrDefault(t => !t.Down && t.Team == 1 && Seen(t.Pos));
                 if (b != null) Wreck(b); break;
         }
+    }
+    void Visit(int slot)
+    {
+        follow=null;pan=mouse=Vector2.Zero;
+        if(slot==5)
+        {
+            follow=chosen.FirstOrDefault(a=>a.Alive && a.Kind==1) ??
+                units.Where(a=>a.Team==0 && a.Alive && a.Kind==1).OrderBy(a=>a.Point.LengthSquared()).FirstOrDefault();
+            if(follow==null){Message("Titans are redeploying");return;}
+            focus=follow.Point-Vector2.Down*((follow.Pos.Y+1.66f)/Tan(Tilt));
+            targetSize=size=10.8f;
+            Message("Titan   /   Heavy walker");
+        }
+        else
+        {
+            int[] stops=[0,2,7,3,13];
+            string[] era=["Ancient","Medieval","Renaissance","Modern","Future"];
+            var b=sites[stops[slot]];
+            var center=EstatePose(b).Origin;
+            focus=Xz(center)-Vector2.Down*((center.Y-1)/Tan(Tilt));
+            targetSize=size=Max(10,b.Width*(slot==1?1.195f:1.157f));
+            Message(era[slot]+"   /   "+b.Title);
+        }
+        PositionCamera();
     }
     bool mapDrag;
     void OnChart(Vector2 p, bool order)

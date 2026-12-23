@@ -148,10 +148,10 @@ internal partial class Battle
                 {
                     var top = Game.Project(a.Pos); DrawDashedLine(p, top, white, 1.3f, 5f); Ring(top, Game.orderScale * 3.3f, blue);
                 }
-                Ring(p, Max(6, (a.Kind == 0 ? .86f : 2.55f) * Game.orderScale), blue);
+                Ring(p, Max(6, (a.Kind == 0 ? Game.aurelia?1.26f:.86f : 2.55f) * Game.orderScale), blue);
                 if (Game.chosen.Count < 40)
                 {
-                    var k = Game.Project(a.Pos) - new Vector2(13, (a.Kind == 0 ? 1.93f : 2.5f) * Game.orderScale);
+                    var k = Game.Project(a.Pos) - new Vector2(13, (Game.aurelia && a.Kind!=2?5.13f*RigScale(a):a.Kind == 0 ? 1.93f : 2.5f) * Game.orderScale);
                     DrawRect(new(k, new Vector2(26, 4)), ink);
                     DrawRect(new(k + Vector2.One, new Vector2(24 * a.Hp / a.MaxHp, 2)), blue);
                 }

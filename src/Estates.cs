@@ -7,16 +7,16 @@ namespace Farwater;
 
 internal partial class Battle
 {
-    readonly Batch[] estates=new Batch[Estate.Library.Length];
-    readonly Bitmap[] outlines=new Bitmap[Estate.Library.Length];
+    readonly Batch[] estates=new Batch[Epochs.Library.Length];
+    readonly Bitmap[] outlines=new Bitmap[Epochs.Library.Length];
     Batch ruins;
     void BuildEstates()
     {
         var masks=new ShadowMask[estates.Length];
         for(int i=0;i<estates.Length;i++)
         {
-            var model=Estate.Library[i];
-            string path="res://assets/estates/"+model.Name;
+            var model=Epochs.Library[i];
+            string path="res://assets/meridian/"+model.Name;
             var paint=GD.Load<Texture2D>(path+".png");
             using var image=paint.GetImage();
             outlines[i]=new Bitmap();
@@ -81,7 +81,7 @@ internal partial class Battle
             pad.Shade.SetShaderParameter("strength",opacity*.84f);
         }
         var home=EstatePose(b);
-        var tint=White().Darkened(.21f*Clamp01(1-b.Hp/965));
+        var tint=White().Darkened(.21f*Clamp01(1-b.Hp/965)+.024f*(1+Sin(b.Pos.X)));
         if(!b.Down)estates[b.Art].Add(home,tint,new Color(build,0,0,b.Team));
         else if(b.Age<2)
         {

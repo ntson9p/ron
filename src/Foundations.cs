@@ -19,7 +19,7 @@ internal sealed class Plinth
     public float Light=-1;
     public Plinth(Site b)
     {
-        Model=Estate.Library[b.Art];
+        Model=Epochs.Library[b.Art];
         Center=b.Pos;
         X=Vector2.FromAngle(Model.Yaw);
         Z=new(-X.Y,X.X);
@@ -120,7 +120,7 @@ internal partial class Battle
         void Block(float u,float v,float y,float width,float depth,float height,Color color) =>
             stone.Block(pad.Origin+frame*new Vector3(u,y,v),new(width,height,depth),frame,color);
         float h=pad.Top-pad.Bottom;
-        bool rustic=pad.Model.Name is "camp" or "battery" or "mill";
+        bool rustic=pad.Model.Name is "citadel" or "bastion" or "works";
         Block(0,0,-h*.5f-.056f,2*x-.04f,2*z-.04f,h,C("937959"));
         Block(0,0,-.044f,2*x-.072f,2*z-.072f,.088f,C(rustic?"927455":"a29682"));
         // Individual coping blocks cast a thin lip beyond the retaining course.
@@ -187,12 +187,14 @@ internal partial class Battle
         int nx=TerrainIndex(center.X+b.Width)+2-x0,nz=TerrainIndex(center.Y+b.Width)+2-z0;
         var positions=new Vector3[nx*nz+4];
         var uv=new Vector2[positions.Length];
+        var plan=new Vector2[positions.Length];
         var idx=new int[6*((nx-1)*(nz-1)+1)];
         int n=0;
         void Vertex(int i,Vector2 p,float h)
         {
             positions[i]=new(p.X,h+.018f,p.Y);
             uv[i]=(p-center)/(2*b.Width)+Vector2.One*.5f;
+            plan[i]=new(pad.X.Dot(p-pad.Center),pad.Z.Dot(p-pad.Center));
         }
         void CellFaces(int k,int row)
         {
@@ -204,7 +206,9 @@ internal partial class Battle
         {
             int x=x0+i,z=z0+j;
             Vertex(j*nx+i,new(x*Pitch-88,z*Pitch-88),landY[z*Stride+x]);
-            if(i<nx-1 && j<nz-1 && texture.Covers(uv[j*nx+i],Pitch/(2*b.Width)))CellFaces(j*nx+i,nx);
+            var corner=new Vector2(x*Pitch-88,z*Pitch-88);
+            if(i<nx-1 && j<nz-1 && (pad.Distance(corner)<.95f+Pitch*1.415f ||
+                texture.Covers(uv[j*nx+i],Pitch/(2*b.Width))))CellFaces(j*nx+i,nx);
         }
         for(int i=0;i<4;i++)
             Vertex(nx*nz+i,pad.Point((i%2*2-1)*pad.Half.X,(i/2*2-1)*pad.Half.Y),pad.Top);
@@ -213,11 +217,13 @@ internal partial class Battle
         var arrays=new Godot.Collections.Array();arrays.Resize((int)Mesh.ArrayType.Max);
         arrays[(int)Mesh.ArrayType.Vertex]=positions;
         arrays[(int)Mesh.ArrayType.TexUV]=uv;
+        arrays[(int)Mesh.ArrayType.TexUV2]=plan;
         arrays[(int)Mesh.ArrayType.Index]=idx;
         var mesh=new ArrayMesh();mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles,arrays);
         pad.Shade=Mat("estates/shade");
         pad.Shade.RenderPriority=-6;
         pad.Shade.SetShaderParameter("shade",texture.Map);
+        pad.Shade.SetShaderParameter("half_plan",pad.Half);
         mesh.SurfaceSetMaterial(0,pad.Shade);
         pad.Shadow=Put(mesh,"EstateShade",Transform3D.Identity);
     }

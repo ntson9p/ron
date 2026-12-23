@@ -30,14 +30,15 @@ internal partial class Battle
         mat.RenderPriority=-7;
         scars=new Batch(this,Card(mat,true),marks.Length,"Scorch");
         var effectsLayer=new CanvasLayer {Layer=0};
-        grade=new ColorRect {Material=Mat("aurelia/sun"), MouseFilter=Control.MouseFilterEnum.Ignore};
+        grade=new ColorRect {Material=Mat("meridian/light"), MouseFilter=Control.MouseFilterEnum.Ignore};
         AddChild(effectsLayer);effectsLayer.AddChild(grade);
         grade.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
     }
     void Atmosphere()
     {
-        grade.Visible=!economy;
+        grade.Visible=true;
         var tonemap=(ShaderMaterial)grade.Material;
+        tonemap.SetShaderParameter("economy",economy);
         tonemap.SetShaderParameter("clock_time",time);
         tonemap.SetShaderParameter("focus",focus);
         tonemap.SetShaderParameter("field",Delta(screen));
@@ -90,11 +91,12 @@ internal partial class Battle
             (2,11,38,9),(4,2,45,9),(6,11,52,10),(7,-5,52,8),
             (8,34,-44,9),(4,40,-36,10),(3,50,-30,11),(7,7,-49,7)
         ];
-        string[] names=["Castello","Basilica","Piazza","Windmill","Farmhouse","Exchange","Command post","Watchtower","Battery","Council hall","Inn"];
+        string[] names=["Citadel","Duomo","Temple","Power station","Offices","Palazzo","Mech hangar","Bastion","Rail battery","Triumphal arch","Arcology"];
         for(int i=0;i<lots.Length;i++)
         {
             var l=lots[i]; var b=sites[i];
-            b.Art=l.art; b.Width=l.width; b.Pos=new(l.x,l.z); b.Title=names[l.art];
+            // Preserve the surveyed footprints as taller silhouettes gain extra headroom.
+            b.Art=l.art; b.Width=l.width*Epochs.Library[b.Art].Cell/Estate.Library[b.Art].Cell; b.Pos=new(l.x,l.z); b.Title=names[l.art];
             b.Team=l.x<Bend(l.z)?0:1;
         }
         PrepareTerraces();
@@ -128,7 +130,17 @@ internal partial class Battle
             int row=unit.Row, side=unit.Team==0?-1:1, z=(unit.Group-1)*29;
             float x=12.8f+(row/10%5)*1.49f;
             float across=(row%10-4.5f)*1.18f;
+            if(!massBattle)
+            {
+                x=13.3f+(row%12/4)*5.03f+(row%2)*1.54f;
+                across=(row%4-1.5f)*5.76f;
+            }
             if(unit.Kind==1){x=14.6f;across=row==152?0:row<152?-4.12f:4.12f;}
+            if(!massBattle && unit.Kind==1)
+            {
+                x=row==151?15.45f:row<153?18.1f:22.7f;
+                across=row==151?0:row==152?1.46f:row<153?-2.46f:5.05f;
+            }
             unit.Home=Across(z,side*x,across);
         }
     }

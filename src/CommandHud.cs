@@ -10,10 +10,9 @@ internal partial class Battle
 {
     internal partial class Hud
     {
-        Texture2D commands,regalia;
-        static readonly Color Azure=C("66c9ff"), Copper=C("fc8160"), Bright=C("ffdd94"), Dull=C("ab8654"), Carbon=C("0d131c");
+        static readonly Color Azure=C("7acdea"), Copper=C("f7936e"), Bright=C("ffcb80"), Dull=C("69787b"), Carbon=C("10171a");
         static readonly string[] Letters=["A","B","C"];
-        static readonly string[] Branch=["Riflemen","Armor","Air wing"];
+        static readonly string[] Branch=["Lancers","Titans","Air wing"];
         internal bool OverPanel(Vector2 p)
         {
             if(Chart.HasPoint(p))return false;
@@ -23,33 +22,47 @@ internal partial class Battle
                 || new Rect2(179,H-136,42,112).HasPoint(p) || (Game.stats && new Rect2(W-269,64,256,154).HasPoint(p));
         }
         Color House(int i)=>i==0?Azure:i==1?Copper:C("dfd4b8");
-        void Insignia(Rect2 r,int tile,Color? mod=null)
-        {
-            float s=regalia.GetWidth()*.5f;
-            DrawTextureRectRegion(regalia,r,new Rect2(s*(tile%2)+2,s*(tile/2)+2,s-4,s-4),mod??Colors.White);
-        }
         void Brass(Rect2 r)
         {
-            DrawRect(new Rect2(r.Position+new Vector2(0,3),r.Size).Grow(2),new Color(.025f,.016f,.01f,.48f));
-            DrawRect(r.Grow(1),C("271b13"));
-            Insignia(r,2); DrawRect(r,new Color(.015f,.046f,.088f,.29f));
-            DrawRect(r,Dull,false,1);
-            DrawRect(r.Grow(-3),C("59503f"),false,1);
-            DrawLine(r.Position,r.Position+Vector2.Right*r.Size.X,Bright);
-            foreach(var v in new[]{r.Position,r.End,new Vector2(r.End.X,r.Position.Y),new Vector2(r.Position.X,r.End.Y)})
-            {
-                Dia(v,3,C("523a1e")); Dia(v,1.9f,Bright);
-            }
+            DrawRect(new Rect2(r.Position+new Vector2(0,3),r.Size).Grow(2),C("0207076b"));
+            DrawRect(r,C("101a1ef5"));
+            DrawRect(r,C("637273"),false,1);
+            DrawLine(r.Position,r.Position+Vector2.Right*Min(r.Size.X*.16f,38),Bright,2);
         }
         void Caption(string label,float x,float y,int pt,Color tint,bool serif=false,float width=-1)
         {
-            Words(label,x+1,y+1,pt,C("020407"),serif,width);
-            Words(label,x,y,pt,tint,serif,width);
+            Words(label,x+1,y+1,pt,C("020407"),false,width);
+            Words(label,x,y,pt,tint,false,width);
         }
         void Portrait(Rect2 r,int id, Color tint)
         {
-            Insignia(r,1);
-            DrawTextureRectRegion(commands,r.Grow(-3),new Rect2(512*(id%3)+9,512*(id/3)+9,494,494),tint);
+            // Silhouette badges remain readable at the native 60 px command size.
+            var p=r.GetCenter();float u=r.Size.X/60;
+            var col=(id<3?C("c0e0e9"):Bright)*tint;
+            DrawRect(r,C("263439"));DrawRect(r,C("48585d"),false,1);
+            Vector2 V(float x,float y)=>p+new Vector2(x,y)*u;
+            void Box(float x,float y,float w,float h,Color c)=>DrawRect(new(V(x,y),new Vector2(w,h)*u),c);
+            void Stroke(float x,float y,float a,float b,float w)=>DrawLine(V(x,y),V(a,b),col,w*u,true);
+            if(id<2){
+                Box(-8,-12,16,14,col);Box(-6,-9,12,3,Carbon);
+                foreach(int k in new[]{-1,1}){
+                    float a=id==0?10:14;
+                    Box(k*a-4,-10,8,9,col);Stroke(k*a,0,k*(a+2),8,4);
+                    Stroke(k*4,4,k*8,9,5);Stroke(k*8,8,k*6,15,4);
+                    Box(k*6-3,14,6,3,col);
+                    if(id==1)Box(k*14-5,-16,10,4,col);
+                }
+            }else if(id==2){
+                DrawColoredPolygon([V(0,-20),V(5,-5),V(20,6),V(20,10),V(4,6),V(5,12),V(9,17),V(0,14),V(-9,17),V(-5,12),V(-4,6),V(-20,10),V(-20,6),V(-5,-5)],col);
+            }else if(id==3){
+                DrawColoredPolygon([V(0,-18),V(12,-18),V(2,-3),V(11,-3),V(-9,20),V(-3,3),V(-12,3)],col);
+            }else if(id==4){
+                DrawArc(p,14*u,0,Tau,40,col,2*u,true);
+                foreach(int k in new[]{-1,1}){Stroke(0,7*k,0,19*k,2);Stroke(7*k,0,19*k,0,2);}
+                DrawCircle(p,3*u,col);
+            }else{
+                for(int j=0;j<3;j++)foreach(int k in new[]{-1,1})Stroke(0,-14+j*10,14*k,-6+j*10,4);
+            }
         }
         bool Hit(Rect2 r,Key key,string info)
         {
@@ -103,9 +116,9 @@ internal partial class Battle
         {
             var g=Game; int tick=(int)g.time;
             Brass(new(14,13,210,54));
-            Insignia(new(19,17,48,46),0);
-            Caption("AURELIA",75,39,21,white,true);
-            Caption("WESTERN GUARD",76,56,11,gold);
+            Portrait(new(22,19,42,42),1,White());
+            Caption("IRON MERIDIAN",74,39,17,white);
+            Caption("WESTERN GUARD",75,55,10,Azure);
             float mid=W*.5f;
             float left=mid-200;
             Brass(new(left,10,400,52));
@@ -163,7 +176,7 @@ internal partial class Battle
             if(u!=null)
             {
                 if(u.Selected)return;
-                p=g.Project(u.Pos)-new Vector2(0,Max(17,g.orderScale*(u.Kind==0?2.1f:2.8f)));
+                p=g.Project(u.Pos)-new Vector2(0,Max(17,g.orderScale*(u.Kind==0?2.79f:u.Kind==1?5.53f:2.8f)));
                 color=House(u.Team); health=u.Hp/u.MaxHp;
                 Ring(g.Project(u.Pos),g.orderScale*(u.Kind==0?.85f:u.Kind==1?2.55f:3.3f),color);
             }
@@ -183,7 +196,7 @@ internal partial class Battle
         {
             int s=151;
             Chart=new(22,H-s-22,s,s);
-            Insignia(Chart.Grow(9),1);
+            Brass(Chart.Grow(8));
             DrawTextureRect(map,Chart,false);
             PaintChart(); DrawTextureRect(dots,Chart,false);
             var extent=Game.Delta(Size*.5f);
@@ -215,7 +228,7 @@ internal partial class Battle
             Caption(any?g.chosen.Count+" selected":"Field orders",x+234,y+28,18,white,true);
             Caption(any?"Right-click to move or attack":"Drag over blue troops to select",x+234,y+48,12,light);
             TextKey(new(x+226,y+56,91,25),"X   Hold",Key.X,"Stop selected units");
-            TextKey(new(x+320,y+56,111,25),"J   Old town",Key.J,"View the western fortress");
+            TextKey(new(x+320,y+56,111,25),"F8   Titan",Key.F8,"Follow a selected or nearby Titan");
             float a=W-238;
             Brass(new(a,y,224,92));
             UnitKey(a+12,y+9,5,Key.Q,"Rally","","Send up to 16 reserves to a crossing",false,Clamp01(1-(g.reservesReady-g.time)/14));
@@ -233,7 +246,7 @@ internal partial class Battle
                 DrawRect(new(0,0,W,H),C("070e19aa"));
                 Brass(new(x-231,y-131,462,262));
                 Portrait(new(x-42,y-113,84,84),g.winner==0?5:4,White());
-                Caption(g.winner==0?"Victory at Aurelia":"Aurelia has fallen",x-210,y+6,30,Bright,true,420);
+                Caption(g.winner==0?"Meridian secured":"Meridian lost",x-210,y+6,30,Bright,true,420);
                 Caption($"Western Guard   {(int)g.points[0]}     •     {(int)g.points[1]}   Eastern Guard",x-200,y+39,16,white,false,400);
                 Button(x-188,y+69,178,"R   New match",Key.R,true,"Restart");
                 Button(x+10,y+69,178,"Enter   Free play",Key.Enter,false,"Continue without scoring");
@@ -269,16 +282,17 @@ internal partial class Battle
             DrawRect(new(0,0,W,H),C("070e19a8"));
             float l=x-288,t=y-256;
             Brass(new(l,t,576,512));
-            Insignia(new(l+23,t+15,66,65),0);
-            Caption("The Aurelia Campaign",l+106,t+44,25,Bright,true);
-            Caption("Keep troops on a bridge to capture it. Tanks count as four.",l+106,t+68,14,white);
+            Portrait(new(l+23,t+15,66,65),1,White());
+            Caption("Iron Meridian",l+106,t+44,25,Bright,true);
+            Caption("Keep walkers on a bridge to capture it. Titans count as four.",l+106,t+68,14,white);
             Caption("Each flag earns one point per second. The first army to 100 wins.",l+28,t+106,15,gold);
             string[] rows=["Left drag   /   Shift","Select troops or add to a group","Right-click","Advance, attack or redirect aircraft",
-                "1   2   3   /   X","Rifles, armor, aircraft or hold position","4   5   6","Send to A, B or C. With no selection, visit the bridge.",
+                "1   2   3   /   X","Lancers, Titans, aircraft or hold position","4   5   6","Send to A, B or C. With no selection, visit the bridge.",
                 "Q   /   G   /   V","Call reserves, deploy artillery or trigger a laser volley","WASD   /   Wheel","Pan and zoom. Middle drag also pans.",
                 "J   /   C   /   Home","Town, aircraft tracking or overview","F   /   B","Fog of war or collapse the building under the pointer",
                 "Space   /   Tab","Pause or change speed","P   /   E   /   M","Performance, economy detail or sound",
-                "F2  /  F10  /  F11","Hide interface, scale 3D resolution or fullscreen","Esc   /   R","Cancel targeting, deselect or restart the match"];
+                "F2  /  F10  /  F11","Hide interface, scale 3D resolution or fullscreen","Esc   /   R","Cancel targeting, deselect or restart the match",
+                "F3 – F7   /   F8","Visit the five eras or follow a heavy mech"];
             for(int i=0;i<rows.Length;i+=2){
                 Caption(rows[i],l+29,t+144+i*13,14,gold);
                 Caption(rows[i+1],l+176,t+144+i*13,14,white);
@@ -287,8 +301,6 @@ internal partial class Battle
         }
         void CampaignHud()
         {
-            commands??=GD.Load<Texture2D>("res://assets/aurelia/command.png");
-            regalia??=GD.Load<Texture2D>("res://assets/aurelia/regalia.png");
             Field(); InspectTarget(); CampaignHead(); WarMap(); OrdersPanel(); MissionOverlay();
         }
     }

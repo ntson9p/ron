@@ -33,9 +33,14 @@ void fragment(){
     // Compatibility uses an orthographic [-1,1] clip range and reversed Z.
     DEPTH=clamp(FRAGCOORD.z+delta*PROJECTION_MATRIX[2][2]*.5,0.,1.);
     vec3 rgb=tex.rgb;
-    if(state.w>.5){
-        float accent=smoothstep(.06,.24,rgb.b-rgb.r)*smoothstep(.02,.17,rgb.b-rgb.g);
-        rgb=mix(rgb,vec3(rgb.b*1.32,rgb.g*.65,rgb.r*.73),accent);
+    // Keep masonry and tile relief legible after minification. Don't sharpen
+    // across a cutout edge or a window onto the sky.
+    if(width*fwidth(UV.y)<.048){
+        vec4 soft=texture(paint,UV,1.5);
+        rgb+=clamp(tex.rgb-soft.rgb,vec3(-.093),vec3(.093))*.51*smoothstep(.90,1.,soft.a);
     }
+    rgb*=.83+.17*smoothstep(.0,.060,h);
+    float ivy=smoothstep(.055,.24,rgb.g-rgb.r)*smoothstep(.065,.26,rgb.g-rgb.b);
+    rgb*=1.-ivy*.27;
     ALBEDO=rgb*COLOR.rgb;
 }

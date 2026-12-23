@@ -1,0 +1,74 @@
+Godot Engine v4.7.2.stable.mono.official.ed1daf0bf - https://godotengine.org
+OpenGL API 3.3.0 - Build 26.20.100.7870 - Compatibility - Using Device: Intel - Intel(R) UHD Graphics 620
+
+TEST Intel(R) UHD Graphics 620 economy=False strait=True aurelia=True scaled=False
+PASS 42 blocked lots
+PASS district artwork
+PASS all estate models in use
+PASS separate rotated foundations, minimum gap 0.539 m
+PASS 45738 seated samples, margin 0.120 m, maximum wall 2.077 m
+PASS clear plot centers after demolition
+PASS terraced shadow receivers
+PASS force counts
+PASS building types
+PASS river route -29
+PASS river route 0
+PASS river route 29
+PASS pause input
+PASS pause persists
+PASS drag selection
+Rendered frame (1920, 1080)   Window (1920, 1080)
+PASS full HD frame
+Image strait (1920, 1080)
+Image overview (1920, 1080)
+Image volley (1920, 1080)
+PASS click selection
+PASS heavy unit shortcut
+PASS orders
+Image orders (1920, 1080)
+PASS halt
+Image fort (1920, 1080)
+Image oldtown (1920, 1080)
+PASS town camera
+PASS building targeting
+Image flight (1920, 1080)
+PASS flight camera
+Image fog (1920, 1080)
+Image metrics (1920, 1080)
+Image strike (1920, 1080)
+PASS explosion clip
+Image collapse (1920, 1080)
+PASS building destruction
+PASS cleared rubble
+Image scaled (1920, 1080)
+PASS 3D resolution toggle
+Image field (1920, 1080)
+PASS aircraft interception
+Image help (1920, 1080)
+PASS flight and fire
+PASS finite positions
+PASS economy
+PASS restore full detail
+Battle time 15.266757  Shots 283  Passes 7  Lost structures 1
+PASS rebuild
+PASS rebuilt footprint
+PASS manual collapse
+PASS restart
+PASS bank to bank -29
+PASS bank to bank 0
+PASS bank to bank 29
+PASS capture and score
+PASS counterattack
+PASS defeat
+PASS victory
+PASS new campaign
+PASS reserve orders
+PASS support targeting
+PASS barrage impacts and cooldown
+Skirmish 77.5s  West 100.0  East 78.1
+PASS complete skirmish
+Image result (1920, 1080)
+PASS continue after result
+PASS Titan command badge
+PASS bridge banner
+ALL CHECKS PASSED

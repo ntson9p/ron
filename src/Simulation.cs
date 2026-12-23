@@ -59,6 +59,7 @@ internal struct Puff
 internal partial class Battle
 {
     readonly List<Fighter> units = new(315);
+    bool massBattle;
     readonly List<Site> sites = new();
     readonly List<Shot> shots = new(360);
     readonly List<Puff> effects = new(500);
@@ -82,7 +83,8 @@ internal partial class Battle
             for (int j = 0; j < bases.Length; j++) sites.Add(new Site { Team = side, Kind = j, Pos = bases[j], Angle = sign * .54f });
             for (int i = 0; i < 155; i++)
             {
-                int kind = i >= 150 ? 1 : 0, group = kind == 0 ? i / 50 : i % 3;
+                if(aurelia && !massBattle && i>=36 && i<150)continue;
+                int kind = i >= 150 ? 1 : 0, group = kind == 0 ? i / (aurelia&&!massBattle?12:50) : i % 3;
                 float z = kind == 0 ? (group - 1) * 22 + (i % 10 - 4.5f) * 1.23f : (i - 152) * 9;
                 float x = kind == 0 ? Bend(z) + sign * (10.1f + (i / 10 % 5) * 1.51f + .45f * Sin(z * .58f)) : sign * 19.8f;
                 units.Add(new Fighter { Id = units.Count, Team = side, Kind = kind, Home = new(x, z), Group = group, Row = i });
@@ -94,6 +96,11 @@ internal partial class Battle
     void Spawn(Fighter u)
     {
         u.Hp = u.MaxHp; u.Death = 0; u.Kick = 0; u.Facing = u.Turret = u.Team * PI;
+        if(aurelia && u.Kind!=2)
+        {
+            var direction=Crossing((u.Group-1)*29)-u.Home;
+            u.Facing=u.Turret=direction.Angle();
+        }
         u.Reload = Rnd(logic, .2f, u.Kind == 0 ? 5.2f : 2); u.Phase = logic.NextSingle();
         u.Manual = u.Hold = u.Selected = u.Queued = false;
         u.Lock = u.Enemy = null; u.Objective = null; u.Think = logic.NextSingle() * .6f;
@@ -143,7 +150,7 @@ internal partial class Battle
         foreach (var u in chosen)
         {
             u.Manual = true; u.Hold = false; u.Lock = target; u.Enemy = target; u.Objective = b;
-            float spacing = u.Kind == 1 ? 3.9f : 1.47f;
+              float spacing = aurelia ? (u.Kind==1?4.83f:2.68f) : u.Kind == 1 ? 3.9f : 1.47f;
             var pos = dest + new Vector2(n % cols - (cols - 1) * .5f, n / cols - (chosen.Count - 1) / cols * .5f) * spacing;
             if (u.Kind == 2) u.JetTarget = dest.Clamp(new Vector2(-43, -45), new Vector2(43, 45));
             else { PathTo(u, pos); n++; }
@@ -170,7 +177,7 @@ internal partial class Battle
         if(aurelia) PlaySound(5,-10,1);
         foreach (var u in units)
         {
-            if (!u.Alive || u.Kind == 2 || u.Kind == 0 && u.Row % 6 != 0) continue;
+            if (!u.Alive || u.Kind == 2 || u.Kind == 0 && u.Row % (aurelia&&!massBattle?2:6) != 0) continue;
             if (!Seen(u.Point)) continue;
             Fighter target = null; float nearest = 43 * 43;
             foreach (var candidate in units)
@@ -182,7 +189,8 @@ internal partial class Battle
             if (target == null) continue;
             var from = u.Pos + Vector3.Up * (u.Kind == 1 ? 1.55f : 1.18f);
             from += Yaw(u.Kind == 1 ? u.Turret : u.Facing) * Vector3.Right * (u.Kind == 1 ? 2.74f : 1.11f);
-            shots.Add(new Shot { From = from, To = target.Pos + Vector3.Up, Type = 3, Life = Rnd(logic, .44f, .9f), Power = 9, Target = target, Team = u.Team });
+            if(aurelia)from=Muzzle(u);
+            shots.Add(new Shot { From = from, To = target.Pos + Vector3.Up*HitHeight(target), Type = 3, Life = Rnd(logic, .44f, .9f), Power = 9, Target = target, Team = u.Team });
             launches++; u.Kick = 1;
         }
     }
@@ -253,7 +261,7 @@ internal partial class Battle
                     if(OnBridge(u.Point))heading=Bearing(Span(p.Y))+(Cos(heading)<0?PI:0);
                 }
                 u.Facing = Mathf.LerpAngle(u.Facing,heading,Clamp01(dt * (aurelia && u.Kind==1?5:9)));
-                u.Phase = (u.Phase + diff.Length() * (aurelia?.586f:.69f)) % 1;
+                u.Phase = (u.Phase + diff.Length() * (aurelia?1/(3.12f*RigScale(u)):.69f)) % 1;
                 u.Travel = aurelia? Min(1,u.Travel+6*dt):1;
             }
             u.Pos = Ground(p);
@@ -285,7 +293,7 @@ internal partial class Battle
                     {
                         var b = units[j];
                         Vector2 diff = a.Point - b.Point;
-                        float width = .79f + (aurelia?1.27f:.94f) * (a.Kind + b.Kind), sq = diff.LengthSquared();
+                        float width = aurelia ? (massBattle?1.26f:2.35f)+1.128f*(a.Kind+b.Kind) : .79f+.94f*(a.Kind+b.Kind), sq = diff.LengthSquared();
                         if (sq >= width * width) continue;
                         float dist = Sqrt(sq);
                         Vector2 away = dist < .001f ? Vector2.Right : diff / dist;
@@ -322,22 +330,32 @@ internal partial class Battle
                 }
             }
         }
-        if (!objective && u.Enemy is not { Alive: true }) return;
-        var goal = objective ? Ground(u.Objective.Pos) + Vector3.Up * 2.85f : u.Enemy.Pos + Vector3.Up * (u.Enemy.Kind == 2 ? 0 : 1);
+        if (!objective && u.Enemy is not { Alive: true })
+        {
+            if(aurelia && u.Kind!=2)
+                u.Turret=Mathf.LerpAngle(u.Turret,u.Facing+.141f*Sin(time*.76f+u.Id),Clamp01(dt*3.6f));
+            return;
+        }
+        var goal = objective ? Ground(u.Objective.Pos) + Vector3.Up * 2.85f : u.Enemy.Pos + Vector3.Up * HitHeight(u.Enemy);
         var diff = goal - u.Pos; var bearing = Xz(diff).Angle();
-        if (u.Kind == 1) u.Turret = Mathf.LerpAngle(u.Turret, bearing, Clamp01(dt * 5));
+        if (u.Kind == 1 || aurelia && u.Kind==0) u.Turret = Mathf.LerpAngle(u.Turret, bearing, Clamp01(dt * 6));
         if (u.Reload > 0 || diff.LengthSquared() > range * range) return;
         if (u.Kind == 2 && Abs(Mathf.AngleDifference(u.Facing, bearing)) > 1.12f) return;
         int type = strait ? u.Kind : u.Kind == 2 ? (logic.Next(3) == 0 ? 2 : 3) : u.Kind == 1 ? (u.Row % 2 == 0 ? 3 : 1) : (u.Row % 9 == 0 ? 3 : 0);
         float fireAngle = u.Kind == 1 ? u.Turret : u.Facing;
         var from = u.Pos + Yaw(fireAngle) * (u.Kind == 1 ? new Vector3(2.88f, 1.53f, 0) : u.Kind == 2 ? new Vector3(1.55f, 0, 0) : new Vector3(1.21f, 1.16f, .2f));
+        if(aurelia && u.Kind!=2)
+        {
+            from=Muzzle(u);
+            if(u.Kind==1 && u.Row%2==0)type=3;
+        }
         var s = new Shot
         {
             From = from,
             To = goal,
             Type = type,
             Life = type == 3 ? .30f : Max(.16f, diff.Length() / (type == 2 ? 24 : 57)),
-            Power = u.Kind == 0 ? 7 : 34,
+            Power = aurelia && !massBattle ? (u.Kind==0?11:u.Kind==1?77:28) : (u.Kind == 0 ? 7 : 34),
             Target = objective ? null : u.Enemy,
             Structure = objective ? u.Objective : null,
             Team = u.Team
@@ -345,6 +363,7 @@ internal partial class Battle
         shots.Add(s); launches++; u.Kick = 1;
         if(aurelia) Cue(u.Kind==0?1:2,from);
         u.Reload = u.Kind == 0 ? Rnd(logic, 4.8f, 8.8f) : u.Kind == 1 ? Rnd(logic, 2, 3.9f) : .84f;
+        if(aurelia && !massBattle && u.Kind==0)u.Reload*=.41f;
         FX(from, 3, .17f, u.Kind == 0 ? .76f : 1.6f);
     }
     void FX(Vector3 where, int style, float life, float size)
@@ -447,7 +466,7 @@ internal partial class Battle
         for (int i = shots.Count - 1; i >= 0; i--)
         {
             var s = shots[i]; s.T += dt;
-            if (s.Target is { Alive: true } && (s.Type == 2 || s.Type == 3)) s.To = s.Target.Pos + Vector3.Up * (s.Target.Kind == 2 ? 0 : 1);
+            if (s.Target is { Alive: true } && (s.Type == 2 || s.Type == 3)) s.To = s.Target.Pos + Vector3.Up * HitHeight(s.Target);
             if (s.T >= s.Life) { Hit(s); shots.RemoveAt(i); }
             else { shots[i] = s; if (s.Type == 2) FX(Projectile(s), 0, .51f, .79f); }
         }
@@ -514,6 +533,12 @@ internal partial class Battle
                     }
                     b.Hp = 965; b.Age = 0; SetFootprint(b, true); Message(b.Label + " under construction");
                 }
+            }
+            else if(aurelia && b.Art==3 && b.Age>3.4f && cosmetic.Next(7)==0)
+            {
+                float x=cosmetic.Next(2)==0?-1.479f:1.479f;
+                var p=b.Pad.Point(x*b.Pad.Scale,-1.744f*b.Pad.Scale);
+                FX(new(p.X,b.Pad.Top+6.565f*b.Pad.Scale,p.Y),0,2.64f,2.42f);
             }
             else if (((strait ? !aurelia && b.Art == 9 : b.Kind == 3) || b.Hp < 500) && cosmetic.Next(12) == 0)
             {

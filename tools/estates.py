@@ -443,7 +443,10 @@ def maps(index,name,fw,fd,angle,size,mid,res):
         for n,x,y,a,s,m,h in rows:
             lines.append(f'        new("{n}",{x}f,{y}f,{math.radians(a):.8f}f,{s:.7f}f,{m:.7f}f,{h:.6f}f),')
         lines+=['    ];','}']
-        (ROOT/'src'/'Estate.cs').write_text('\n'.join(lines)+'\n',encoding="utf8")
+        if globals().get("CATALOG")=="Epochs":
+            lines[0]='// Baked in Blender by tools/epochs.py. X and depth are the local plan dimensions.'
+            lines[2]='internal static class Epochs'
+        (ROOT/'src'/(globals().get('CATALOG','Estate')+'.cs')).write_text('\n'.join(lines)+'\n',encoding="utf8")
 
 def awning(x,y,z,w,col=blue):
     for i in range(11):
@@ -853,6 +856,8 @@ def build(index, samples, resolution):
     lamp=bpy.data.objects.new("Afternoon",sun);scene.collection.objects.link(lamp)
     lamp.location=SUN*11
     lamp.rotation_euler=SUN.to_track_quat('Z','Y').to_euler()
+    if globals().get("finish_material"):
+        finish_material(material,bg,sun)
     # Camera-invisible bounce plane supplies occlusion at the foot of the walls.
     floor=bpy.data.meshes.new("Ground")
     floor.from_pydata([(-13,-13,-.016),(13,-13,-.016),(13,13,-.016),(-13,13,-.016)],[],[(0,1,2,3)])
@@ -863,7 +868,7 @@ def build(index, samples, resolution):
     cam_data.type='ORTHO'
     cp=np.array(verts)
     vs=cp[:,1]*sin(TILT)+cp[:,2]*cos(TILT)
-    size=max(9.2,max(abs(cp[:,0]))*2.09,(vs.max()-vs.min())*1.061)
+    size=max(9.2,max(abs(cp[:,0]))*2.09,(vs.max()-vs.min())*1.061,cp[:,2].max()*1.02)
     mid=(vs.max()+vs.min())*.5
     if samples==0:
         maps(index,name,fw,fd,angle,size,mid,resolution)
