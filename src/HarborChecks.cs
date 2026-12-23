@@ -18,6 +18,20 @@ internal partial class Battle
             void Click(Vector2 p){UseMouse(p);UseMouse(p,MouseButton.Left,false);}
             switch(frame){
                 case 2:
+                    if(models){
+                        Require(buildings.Count==17&&quayTriangles>150000&&faces.Count==0,"3D scene with no painted depth surfaces");
+                        var original=eye.Transform;
+                        using var key=new InputEventKey{Keycode=Key.F3,Pressed=true};
+                        InputCommand(key);
+                        using var orbit=new InputEventMouseMotion{Relative=new(87,25),ButtonMask=MouseButtonMask.Left};
+                        InputCommand(orbit);StudioCamera();
+                        Require(exhibit==0&&samples[0].Visible&&azimuth<-.3f&&eye.CullMask==2,"inspect and orbit HQ");
+                        float before=span;
+                        UseMouse(screen*.5f,MouseButton.WheelUp);
+                        Require(span<before,"model zoom");
+                        key.Keycode=Key.Escape;InputCommand(key);
+                        Require(exhibit<0&&eye.Transform.IsEqualApprox(original)&&eye.CullMask==1,"return to battle camera");
+                    }
                     Require(army.Count==101&&army.Select(v=>v.K).Distinct().Count()==9,"nine unit classes");
                     Require(shots.Count>5&&army.Count(v=>v.Flying)==5,"opening volley and aircraft");
                     Require(sites.Length==4&&hp.All(i=>i>0),"four facilities");
@@ -86,12 +100,14 @@ internal partial class Battle
                     Require(army.Count==count&&pending<0,"support disabled");
                     break;
                 case 42:
+                    if(models)Require(!buildings[6].Node.Visible&&!buildings[7].Node.Visible&&!buildings[8].Node.Visible&&buildings[15].Node.Visible&&buildings[16].Node.Visible,"collapsed geometry and wreckage");
                     Capture("ruins");Demolish(1);
                     for(int i=0;i<60;i++)Tick(Step);
                     Require(victor==1&&paused,"headquarters defeat");
                     break;
                 case 46:
                     Restart();
+                    if(models)Require(buildings[6].Node.Visible&&buildings[8].Node.Visible&&!buildings[15].Node.Visible,"restore structures");
                     Require(victor<0&&!paused&&army.Count==101&&damage.All(a=>a==0)&&!Selected.Any(),"reset");
                     Select(4);Order(sites[0]);
                     Select(0);Order(sites[0]);
@@ -119,13 +135,41 @@ internal partial class Battle
             if(frame==440){zoom=goalZoom=1;focus=ChartSize*.5f;Demolish(2);Demolish(3);}
             if(frame==810){
                 var data=timings.OrderBy(t=>t).ToArray();
-                GD.Print(FormattableString.Invariant($"Output {app.GetViewport().GetTexture().GetSize()}   economy {cheap}   {data.Length} frames   {1000/data.Average():F1} fps   p50 {data[375]:F2} ms   p95 {data[712]:F2} ms   p99 {data[742]:F2} ms"));
+                using var outputImage=app.GetViewport().GetTexture().GetImage();
+                GD.Print(FormattableString.Invariant($"Output {outputImage.GetSize()}   economy {cheap}   {data.Length} frames   {1000/data.Average():F1} fps   p50 {data[375]:F2} ms   p95 {data[712]:F2} ms   p99 {data[742]:F2} ms"));
                 System.IO.File.WriteAllLines(System.IO.Path.Combine(output,"timings.csv"),timings.Select(t=>FormattableString.Invariant($"{t:F4}")));
                 app.FinishGame();
             }
         }
         void Film(){
             float Ramp(int a,int b)=>Mathf.SmoothStep(a,b,frame);
+            if(models&&!OS.GetCmdlineUserArgs().Contains("--soak")){
+                if(frame==56){hidden=true;Select(0);Order(new(461,230));}
+                if(frame==72)Select(-1);
+                if(frame>=124&&frame<604){
+                    int segment=(frame-124)/120;
+                    float t=((frame-124)%120)/120f;
+                    int id=segment switch{0=>0,1=>1,2=>3,_=>2};
+                    if(exhibit!=id)Inspect(id);
+                    azimuth=segment switch{0=>-.58f+1.06f*t,1=>.29f-.67f*t,2=>-.66f+1.35f*t,_=>.48f-1.49f*t};
+                    elevation=.38f+Sin(PI*t)*.156f;
+                    span=exhibits[id].Height*(1.06f-.11f*t);
+                    return;
+                }
+                if(frame==604){Inspect(-1);hidden=true;}
+                if(frame==664)Demolish(2);
+                if(frame==791)hidden=false;
+                if(frame==841)app.FinishGame();
+                float close=Ramp(48,123);
+                zoom=goalZoom=1+.87f*close;
+                focus=(ChartSize*.5f).Lerp(new(394,312),close);
+                if(frame>=604){
+                    float back=Ramp(702,793);
+                    zoom=goalZoom=1.84f-.84f*back;
+                    focus=new Vector2(823,368).Lerp(ChartSize*.5f,back);
+                }
+                return;
+            }
             if(frame==63){Select(0);Order(new(455,231));}
             if(frame==94){hidden=true;Select(-1);}
             if(frame==215){Button(8);Support(sites[0]);}
@@ -136,9 +180,9 @@ internal partial class Battle
                 if(frame is 480 or 540 or 720 or 1020)Capture("late"+frame);
                 if(frame==1083)app.FinishGame();
             }else if(frame==541)app.FinishGame();
-            float t=Ramp(89,166)-Ramp(411,506);
-            zoom=goalZoom=1+.597f*t;
-            focus=(ChartSize*.5f).Lerp(new Vector2(402,216).Lerp(new Vector2(758,360),Ramp(272,353)),t);
+            float field=Ramp(89,166)-Ramp(411,506);
+            zoom=goalZoom=1+.597f*field;
+            focus=(ChartSize*.5f).Lerp(new Vector2(402,216).Lerp(new Vector2(758,360),Ramp(272,353)),field);
         }
         void TestDepth(){
             using var shot=app.GetViewport().GetTexture().GetImage();

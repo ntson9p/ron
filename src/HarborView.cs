@@ -26,7 +26,10 @@ internal partial class Battle
             }
             flagCloth=Mat("harbor/pennant");
             var banner=m.Mesh(flagCloth);
-            foreach(var pos in new Vector2[]{new(336,246),new(384,246),new(806,187),new(1142,250),new(1243,299)})
+            if(models){
+                foreach(var (x,y,h) in new[]{(336,322,92),(384,324,86),(803,264,92),(1141,322,86),(1243,365,86)})
+                    app.Put(banner,"Standard",new(Basis.Identity,Point(new(x,y),h)));
+            }else foreach(var pos in new Vector2[]{new(336,246),new(384,246),new(806,187),new(1142,250),new(1243,299)})
                 app.Put(banner,"Standard",new(Basis.Identity,Point(pos+Vector2.Down*(99*T),99)));
             filter=new CanvasLayer{Layer=1,Visible=!cheap};
             app.AddChild(filter);
@@ -41,6 +44,10 @@ internal partial class Battle
                     mat.SetShaderParameter("shadow",projected);
                     mat.SetShaderParameter("plate",plate);
                     mat.SetShaderParameter("pitch",S);
+                    if(models){
+                        mat.SetShaderParameter("quay",true);
+                        mat.SetShaderParameter("irradiance",groundLight);
+                    }
                     return mat;
                 }
                 var b=new Batch(app,shape.Mesh(Paint(false)),MaxForce,name);

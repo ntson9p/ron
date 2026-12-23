@@ -1,6 +1,30 @@
+# Farwater · North Quay
+
+Run **build/quay/Farwater.exe** on Windows x64 or extract **build/Farwater-North-Quay-Windows-x64.zip**. Press **I** to pause the battle and inspect the headquarters. Press **F3–F8** to change buildings, drag to orbit, scroll to zoom and press **Esc** to return. Press **E** during play to switch to economy rendering.
+
+![North Quay opening battle](docs/dock/base.png)
+
+[Interactive comparison](docs/dock/compare.html) · [In-game tour](docs/dock/tour.mp4) · [Game controls](docs/dock/play.md) · [Measurements](docs/dock/results.md) · [Artwork and rebuild](docs/dock/artwork.md)
+
+The default scene is `Quay.tscn`. Buildings are original 3D meshes with baked daylight. The ground and bridges retain the fixed perspective of the reference. See `src/NorthQuay.cs` for the loader, `src/QuayViewer.cs` for inspection and `assets/dock` for the renderer and baked geometry. The editable model is `build/quay-models/NorthQuay.blend`.
+
+## Building on Windows
+
+Use Godot 4.7.2 .NET with the .NET 8 SDK and matching export templates. Run from the project root. The prepared geometry is included.
+
+```powershell
+dotnet build Farwater.csproj
+godot --headless --editor --path . --import
+godot --path .
+New-Item -ItemType Directory -Force build/quay
+godot --headless --path . --export-release "Windows Desktop" build/quay/Farwater.exe
+```
+
+Use `-- --breakwater` for the earlier scene. Run the other prototypes with `-- --meridian`, `-- --strait` or `-- --classic`.
+
 # Farwater · Breakwater
 
-Defend the riverside base and destroy the radio relay in the northwest. The default scene, `Harbor.tscn`, follows the supplied reference with a fixed isometric view, a fortified perimeter and a mix of infantry, armor, cavalry, aircraft and patrol boats.
+Defend the riverside base and destroy the radio relay in the northwest. The earlier scene, `Harbor.tscn`, follows the supplied reference with a fixed isometric view, a fortified perimeter and a mix of infantry, armor, cavalry, aircraft and patrol boats.
 
 ![Opening engagement](docs/harbor/base.png)
 
@@ -8,19 +32,7 @@ Defend the riverside base and destroy the radio relay in the northwest. The defa
 
 Run **build/harbor/Farwater.exe** or extract **build/Farwater-Breakwater-Windows-x64.zip** and run the copy inside. Press **H** for the field manual, **Space** to pause and **Home** to restore the original framing.
 
-## Building the new scene
-
-Use Godot 4.7.2 .NET with the .NET 8 SDK and matching export templates. Run from the project root.
-
-```powershell
-dotnet build Farwater.csproj
-godot --headless --editor --path . --import
-godot --path .
-New-Item -ItemType Directory -Force build/harbor
-godot --headless --path . --export-release "Windows Desktop" build/harbor/Farwater.exe
-```
-
-The Breakwater code is in `src/Harbor*.cs` and `src/PortHud.cs`. The artwork and shaders are in `assets/harbor/`. Run the previous scenes with `-- --meridian`, `-- --strait` or `-- --classic`. The instructions below cover Iron Meridian. Use its earlier executable for the historical measurements.
+The Breakwater code is in `src/Harbor*.cs` and `src/PortHud.cs`. The artwork and shaders are in `assets/harbor/`. The instructions below cover Iron Meridian. Use its earlier executable for the historical measurements.
 
 # Farwater · Iron Meridian
 

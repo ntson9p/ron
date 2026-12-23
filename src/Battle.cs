@@ -7,6 +7,7 @@ namespace Farwater;
 internal partial class Battle : Node3D
 {
     [Export] public bool HarborScenario { get; set; }
+    [Export] public bool QuayScenario { get; set; }
     Harbor harbor;
     Camera3D camera;
     Hud hud;

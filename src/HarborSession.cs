@@ -26,7 +26,8 @@ internal partial class Battle
             bench=args.Contains("--benchmark");
             tour=args.Contains("--tour");
             still=args.Contains("--catalog");
-            app.GetWindow().Title="Farwater  /  Breakwater";
+            models=app.QuayScenario&&!args.Contains("--breakwater");
+            app.GetWindow().Title=models?"Farwater  /  North Quay":"Farwater  /  Breakwater";
             if(checking||bench||tour||still){
                 output=args.FirstOrDefault(a=>a.StartsWith("--out="))?[6..]??ProjectSettings.GlobalizePath("user://breakwater");
                 System.IO.Directory.CreateDirectory(output);
@@ -36,17 +37,18 @@ internal partial class Battle
                 }
                 Engine.MaxFps=0;
                 DisplayServer.WindowSetVsyncMode(DisplayServer.VSyncMode.Disabled);
-                GD.Print("Breakwater   "+RenderingServer.GetVideoAdapterName());
+                GD.Print(app.GetWindow().Title+"   "+RenderingServer.GetVideoAdapterName());
             }
             cheap=args.Contains("--economy");
             Quality();
             MapSetup();CreateUnits();FinishScene();Restart();
+            if(models)BuildStage();
             var layer=new CanvasLayer{Layer=2};
             app.AddChild(layer);
             hud=new PortHud{Game=this,MouseFilter=Control.MouseFilterEnum.Ignore};
             layer.AddChild(hud);
             hud.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
-            GD.Print($"Map loaded, {army.Count} units and {faces.Count} depth surfaces");
+            GD.Print($"Map loaded, {army.Count} units, {faces.Count} depth surfaces, {quayTriangles} structural triangles");
         }
         void Quality(){
             app.GetViewport().Msaa3D=cheap?Viewport.Msaa.Disabled:Viewport.Msaa.Msaa2X;
@@ -67,6 +69,10 @@ internal partial class Battle
                 if(bench||checking||tour||still)Diagnostics(ref dt);
                 if(app.closing)return;
                 uiTime+=dt;
+                if(exhibit>=0){
+                    spin+=dt;
+                    StudioCamera();hud.QueueRedraw();return;
+                }
                 if(!paused&&!help){carry+=dt;while(carry>=Step&&!paused){Tick(Step);carry-=Step;}}
                 if(!tour&&!still&&!bench&&!checking){
                     Vector2 motion=new((Input.IsKeyPressed(Key.D)||Input.IsKeyPressed(Key.Right)?1:0)-(Input.IsKeyPressed(Key.A)||Input.IsKeyPressed(Key.Left)?1:0),
@@ -98,7 +104,12 @@ internal partial class Battle
                 if(frame==81)Capture("strike");
                 if(frame==128){focus=ChartSize*.5f;zoom=goalZoom=1;}
                 if(frame==233)Capture("damage");
-                if(frame==235)app.FinishGame();
+                if(models && frame>=235){
+                    int k=frame-235;
+                    if(k==6*6)app.FinishGame();
+                    else if(k%6==0)Inspect(k/6);
+                    else if(k%6==3)Capture(new[]{"hq","gate","radar","hangar","city","relay"}[k/6]);
+                }else if(frame==235)app.FinishGame();
             }
         }
     }

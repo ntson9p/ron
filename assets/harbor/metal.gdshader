@@ -4,6 +4,8 @@ uniform int role;
 uniform bool shadow;
 uniform sampler2D plate:source_color,filter_linear_mipmap,repeat_disable;
 uniform float pitch;
+uniform bool quay=false;
+uniform sampler2D irradiance:filter_linear,repeat_disable;
 varying vec3 light;
 varying vec3 material_point;
 varying vec2 projected;
@@ -56,14 +58,15 @@ void vertex(){
     material_point=p;
     VERTEX=p;
     vec3 world=(MODEL_MATRIX*vec4(p,1.)).xyz;
+    vec2 heading=quay?vec2(.98,-.185):vec2(.84,-.42);
+    vec2 ground=world.xz-world.y*heading;
+    projected=ground*vec2(1.,pitch)/vec2(1344.,756.);
     if(shadow){
-        vec2 ground=world.xz+world.y*vec2(-.84,.42);
-        projected=ground*vec2(1.,pitch)/vec2(1344.,756.);
         POSITION=PROJECTION_MATRIX*VIEW_MATRIX*vec4(ground.x,.11,ground.y,1.);
     }else{
         POSITION=PROJECTION_MATRIX*VIEW_MATRIX*vec4(world,1.);
         n=normalize(mat3(MODEL_MATRIX)*n);
-        vec3 sun=normalize(vec3(.84,1.,-.42));
+        vec3 sun=normalize(vec3(heading.x,1.,heading.y));
         float lambert=max(0.,dot(n,sun));
         vec3 pigment=COLOR.rgb;
         if(role<3){
@@ -90,11 +93,13 @@ float hash(vec3 q){
 void fragment(){
     if(shadow){
         vec3 base=texture(plate,projected).rgb;
+        if(quay)base*=mix(.61,1.,texture(irradiance,projected).r);
         ALBEDO=mix(base,vec3(.08,.083,.091),role==3?.398:.55);
     }else{
         vec3 v=material_point;
         float grime=hash(floor(v*11.));
         float paint=hash(floor(v*3.3));
         ALBEDO=light*(.87+.105*grime+.15*paint);
+        if(quay&&role!=3)ALBEDO*=mix(vec3(.64,.703,.8),vec3(1.),texture(irradiance,projected).r);
     }
 }

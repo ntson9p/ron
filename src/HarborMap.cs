@@ -70,10 +70,11 @@ internal partial class Battle
         void MapSetup(){
             eye=new Camera3D{Projection=Camera3D.ProjectionType.Orthogonal,Near=.5f,Far=5400,Current=true};
             app.AddChild(eye);
-            plate=GD.Load<Texture2D>("res://assets/harbor/base.png");
+            plate=GD.Load<Texture2D>(models?"res://assets/dock/terrain.png":"res://assets/harbor/base.png");
             yard=Mat("harbor/yard");
             yard.SetShaderParameter("plate",plate);
-            yard.SetShaderParameter("ruins",GD.Load<Texture2D>("res://assets/harbor/rubble.png"));
+            if(models)LoadQuay();
+            else yard.SetShaderParameter("ruins",GD.Load<Texture2D>("res://assets/harbor/rubble.png"));
             yard.SetShaderParameter("projection",new Vector2(S,-T));
             var terrain=Card(yard,true);
             terrain.Size=new(1345,757/S);
@@ -82,6 +83,7 @@ internal partial class Battle
             // Screen-aligned outlines stand in for front walls in the depth buffer.
             // Project the same material onto each surface to keep the bake continuous.
             void Outline(int owner,float baseY,params float[] xy){
+                if(models)return;
                 var edges=Polygon(xy);
                 var points=new Vector3[edges.Length];
                 for(int i=0;i<edges.Length;i++){
@@ -170,6 +172,7 @@ internal partial class Battle
             eye.Transform=new(ScreenPlane,Point(focus)+ScreenPlane.Z*2500);
             yard.SetShaderParameter("damage",new Vector4(damage[0],damage[1],damage[2],damage[3]));
             yard.SetShaderParameter("elapsed",clock);
+            if(models)UpdateQuay();
             foreach(var (node,owner) in faces)if(owner>=0)node.Visible=damage[owner]<.5f;
         }
     }

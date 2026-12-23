@@ -164,6 +164,7 @@ internal partial class Battle
             InputCommand(ev);
         }
         void InputCommand(InputEvent ev){
+            if(models&&StudyInput(ev))return;
             if(ev is InputEventKey key&&key.Pressed&&!key.Echo)Hotkey(key.Keycode,key.CtrlPressed);
             if(ev is InputEventMouseMotion motion){
                 mouse=motion.Position;

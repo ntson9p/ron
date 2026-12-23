@@ -223,7 +223,7 @@ internal partial class Battle
                 }
                 if(g.stats){
                     Box(12,13,319,83,C("071b24eb"));
-                    Text("BREAKWATER     /     "+Engine.GetFramesPerSecond().ToString("0")+" FPS",23,34,14,blue,true);
+                    Text((g.models?"NORTH QUAY":"BREAKWATER")+"     /     "+Engine.GetFramesPerSecond().ToString("0")+" FPS",23,34,14,blue,true);
                     Text("Destroy the enemy radio relay in the northwest.",23,54,12,pale);
                     Text($"HQ   {g.hp[1]:0}      Relay   {g.hp[0]:0}      Lost   {g.losses}      Kills   {g.kills}",23,77,12,gold);
                 }
@@ -232,7 +232,7 @@ internal partial class Battle
                 float x=center.X-243,y=center.Y-(g.help?161:80);
                 Box(0,0,W,H,C("06151e65"));Box(x,y,486,g.help?322:160,C("0a1c25f7"));
                 Line(x,y,x+486,y,blue,2);
-                Text(g.help?"BREAKWATER":g.victor==0?"ENEMY RELAY DOWN":"HEADQUARTERS LOST",x,y+38,21,pale,true,486);
+                Text(g.help?(g.models?"NORTH QUAY":"BREAKWATER"):g.victor==0?"ENEMY RELAY DOWN":"HEADQUARTERS LOST",x,y+38,21,pale,true,486);
                 if(!g.help){
                     Text($"{g.clock:0} seconds     /     {g.kills} hostiles down     /     {g.losses} lost",x,y+74,14,blue,false,486);
                     Box(center.X-72,center.Y+24,144,38,C("244859"));Text("R    Restart",x,center.Y+48,14,pale,true,486);
@@ -248,12 +248,21 @@ internal partial class Battle
                     "Wheel   Zoom      Middle drag or WASD   Pan      Home   Overview",
                     "F11   Fullscreen       B   Demolish the facility under the pointer"];
                 for(int i=0;i<lines.Length;i++)Text(lines[i],x+24,y+70+i*26,13,i<2?gold:pale);
-                Text("H or click to close",x,y+300,13,blue,false,486);
+                Text(g.models?"I or F3–F8   Inspect buildings in 3D       H   Close":"H or click to close",x,y+300,13,blue,false,486);
             }
             public override void _Draw(){
                 var g=Game;
-                if(g==null||g.hidden)return;
+                if(g==null)return;
                 DrawSetTransform(Vector2.Zero,0,Vector2.One*U);
+                if(g.exhibit>=0){
+                    if(g.cleanView)return;
+                    Box(0,H-60,W,60,C("041018c4"));
+                    Text("NORTH QUAY     /     MODEL "+(g.exhibit+1).ToString("00")+"    OF    06",36,41,13,blue,true);
+                    Text(exhibits[g.exhibit].Name,35,80,29,pale,true);
+                    Text("F3–F8     Select building          Drag     Orbit          Wheel     Zoom          F2     Hide controls          Esc     Return to battle",0,H-25,14,pale,false,W);
+                    return;
+                }
+                if(g.hidden)return;
                 Orders();Resources();Chart();Console();Overlay();
             }
         }
