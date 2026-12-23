@@ -115,7 +115,7 @@ internal partial class Battle
         }
         foreach(var b in sites)
         {
-            if(b.Team==0 || b.Down || b.Pos.DistanceTo(Xz(at))>Footprint(b)+1)continue;
+            if(b.Team==0 || b.Down || !Occupies(b,Xz(at)))continue;
             if(b.Hp<=280) Wreck(b); else b.Hp-=280;
         }
     }

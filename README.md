@@ -2,9 +2,9 @@
 
 Command the blue Western Guard in a single-player skirmish across an Italian river valley. North Gate, Crown Bridge and Mill Ford each earn one point per second for the side that holds them. The first army to **100 points** wins.
 
-![Opening battle on the three crossings](docs/aurelia/overview.png)
+![The town on the western hill](docs/estates/oldtown.png)
 
-[Watch the 20-second gameplay tour](docs/aurelia/tour.mp4) · [See the fortress](docs/aurelia/oldtown.png) · [Inspect a watchtower strike](docs/aurelia/strike.png) · [See the pulse volley](docs/aurelia/volley.png)
+[Battlefield](docs/estates/overview.png) · [Interactive foundation comparison](docs/estates/inspect.html) · [Watchtower strike](docs/estates/strike.png) · [Graphics and performance checks](docs/estates/results.md)
 
 ## Play on Windows
 
@@ -43,15 +43,15 @@ For a closer look, press **J** to see the old town, **C** to track a fighter and
 ## The battlefield
 
 - Each army opens with 150 riflemen and five tanks. Three western fighters and two eastern fighters bank, climb and dive on patrol. The simulation advances at 30 Hz with interpolation between poses. Infantry use articulated 3D meshes and a simpler model at a distance.
-- Forty-two destructible structures line the river. Each facade can break into seven independent sections. Rubble opens to movement after two seconds. Rebuilding starts after the footprint clears. Casualties return as reinforcements after eleven seconds.
+- Forty-two destructible structures use eleven original building designs. Each facade can break into seven independent sections. Rubble opens to movement after two seconds. Rebuilding starts after the footprint clears. Casualties return as reinforcements after eleven seconds.
 - The command panel and field flags show capture progress. Hover over a unit or building to see its health. The opposing side reinforces crossings periodically. Both armies fight autonomously between your orders.
-- The original terrain, buildings and foliage use shared texture sheets with animated water, projected shadows, layered ground materials and lighting. Animated effect sheets, debris, marks on the ground and procedural sound effects accompany the battle.
+- Each building sits on a level 3D foundation. Blender supplies orthographic color, height and shadow maps. The game recovers depth for the walls and roof and projects shadows onto the stonework and nearby terrain. The ground, foliage, water and effects use shared texture sheets.
 
 This build is a graphics and performance prototype with one playable objective. The map combines historical architecture and modern forces. Era progression, resource gathering, construction orders, saves and multiplayer are outside this build. The camera angle is fixed. Some facades repeat, units can bunch at crossings or overlap scenery, and targeting can continue outside the player's vision. The exercise includes scripted strikes and automatic rebuilding. It is not balanced for competition.
 
 ## Development
 
-The default Windows release is in `build/aurelia/`. The earlier Azure Strait and Three Bridges builds remain in `build/strait/` and `build/windows/`. The new executable also accepts `-- --strait` and `-- --classic` for those scenes.
+The default Windows release is in `build/estates/`. The earlier Aurelia, Azure Strait and Three Bridges releases remain in `build/aurelia/`, `build/strait/` and `build/windows/`. The new executable also accepts `-- --strait` and `-- --classic` for the last two scenes.
 
 Use Godot **4.7.2 .NET**, the **.NET 8 SDK** and the Compatibility renderer. Open `project.godot`, build the C# project and press F5. With the Godot .NET console executable available as `godot`, the following PowerShell commands launch the project.
 
@@ -64,9 +64,9 @@ godot --path .
 For a Windows export, install the matching Godot .NET export templates. Keep the data folder, resource pack, controls and engine and runtime notices alongside the executable.
 
 ```powershell
-New-Item -ItemType Directory -Force build/aurelia
+New-Item -ItemType Directory -Force build/estates
 Set-Content -LiteralPath build/.gdignore -Value ''
-godot --headless --path . --export-release "Windows Desktop" build/aurelia/Farwater.exe
+godot --headless --path . --export-release "Windows Desktop" build/estates/Farwater.exe
 ```
 
 ## Verification
@@ -95,7 +95,7 @@ window/size/borderless=true
 movie_writer/mjpeg_quality=0.96
 ```
 
-See [Aurelia test results](docs/aurelia/results.md), [Aurelia artwork and prompts](docs/aurelia/artwork.md), [Azure Strait results](docs/strait/results.md), [Three Bridges results](docs/performance.md) and [the original design study](docs/windows-rts-graphics.md).
+See [building bakes, grounding tests and release measurements](docs/estates/results.md), [the previous Aurelia tour](docs/aurelia/tour.mp4), [previous Aurelia results](docs/aurelia/results.md), [earlier artwork and prompts](docs/aurelia/artwork.md), [Azure Strait results](docs/strait/results.md), [Three Bridges results](docs/performance.md) and [the original design study](docs/windows-rts-graphics.md).
 
 ## Project layout
 
@@ -105,6 +105,9 @@ See [Aurelia test results](docs/aurelia/results.md), [Aurelia artwork and prompt
 | `src/Simulation.cs` | Forces, navigation, flight, targeting and rebuilding |
 | `src/Campaign.cs` | Capture, scoring, AI reserve deployment, support and skirmish checks |
 | `src/Aurelia.cs` | Valley layout, terrain blending, original bridges, scenery and lighting |
+| `src/Foundations.cs` and `src/Estates.cs` | Terrain grading, masonry, shadows, building poses, targeting and debris |
+| `tools/estates.py` | Blender model generator and baker for `assets/estates/` and `src/Estate.cs` |
+| `tools/probe_estates.gd` | GPU silhouette comparisons and alignment grid captures |
 | `src/Guard.cs` and `src/Modern.cs` | Articulated infantry, tracked armor and aircraft |
 | `src/Audio.cs` | Synthesized sound effects and playback pool |
 | `src/CommandHud.cs` and `src/Hud.cs` | Command panel, field markers, minimap and overlays |

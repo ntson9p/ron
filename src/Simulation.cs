@@ -35,6 +35,7 @@ internal sealed class Site
     public MeshInstance3D Banner;
     public bool Down => Hp <= 0;
     public int Art = -1;
+    public Plinth Pad;
     public float Width;
     public string Title;
     public string Label => Title ?? (Art < 0 ? new[] { "Cottage", "Barracks", "Citadel", "Foundry", "Hangar" }[Kind]
@@ -212,7 +213,7 @@ internal partial class Battle
             var building = sites[i]; if (building.Down) continue;
             float r = (p - building.Pos).Length();
             float clear = strait ? building.Width * 1.1f + 1.9f : building.Kind == 2 ? 14.1f : 8.8f;
-            if(aurelia)clear+=Ridge(building.Pos.X,building.Pos.Y);
+            if(aurelia)clear+=building.Pad.Top;
             height = Max(height, clear * (1 - Mathf.SmoothStep(6,19,r)));
         }
         var old = u.Pos;
@@ -376,7 +377,7 @@ internal partial class Battle
         if (b.Down) return;
         b.Hp = 0; b.Age = 0; fallen++;
         var impact=Ground(b.Pos)+Vector3.Up*3;
-        if(strait) impact+=ScreenPlane.Z*(b.Width*.47f);
+        if(strait) impact+=ScreenPlane.Z*(b.Width*(aurelia?.28f:.47f));
         Blow(impact, 1.43f);
         foreach (var u in units) if (u.Objective == b) u.Objective = null;
         Message((b.Team == 0 ? "West  /  " : "East  /  ") + b.Label + " destroyed");
@@ -411,7 +412,7 @@ internal partial class Battle
         SetFootprint(b, true);
         foreach (var u in units)
         {
-            if (!u.Alive || u.Kind == 2 || u.Point.DistanceTo(b.Pos) > Footprint(b) + 1 || !nav.IsPointSolid(Cell(u.Point))) continue;
+            if (!u.Alive || u.Kind == 2 || !Occupies(b,u.Point) || !nav.IsPointSolid(Cell(u.Point))) continue;
             u.Hold = false; u.Next = 0;
             u.Route = [(Vector2)FreeCell(u.Point)];
         }
@@ -507,16 +508,17 @@ internal partial class Battle
                 if (prev < 16 && b.Age >= 16) BeginRebuild(b);
                 if (b.Age >= 19)
                 {
-                    if (units.Exists(u => u.Alive && u.Kind != 2 && u.Point.DistanceTo(b.Pos) <= Footprint(b) + 1 && nav.IsPointSolid(Cell(u.Point))))
+                    if (units.Exists(u => u.Alive && u.Kind != 2 && Occupies(b,u.Point) && nav.IsPointSolid(Cell(u.Point))))
                     {
                         BeginRebuild(b); continue;
                     }
                     b.Hp = 965; b.Age = 0; SetFootprint(b, true); Message(b.Label + " under construction");
                 }
             }
-            else if (((strait ? b.Art == 9 : b.Kind == 3) || b.Hp < 500) && cosmetic.Next(12) == 0)
+            else if (((strait ? !aurelia && b.Art == 9 : b.Kind == 3) || b.Hp < 500) && cosmetic.Next(12) == 0)
             {
-                var stack = strait && b.Art == 9 ? new Vector3(.175f * b.Width, b.Width, 0) : Yaw(b.Angle) * new Vector3(-2.4f, b.Kind == 3 ? 8 : 4, -1);
+                var stack = aurelia ? new Vector3(0,b.Pad.Model.Top*b.Width*.62f,0) :
+                    strait && b.Art == 9 ? new Vector3(.175f * b.Width, b.Width, 0) : Yaw(b.Angle) * new Vector3(-2.4f, b.Kind == 3 ? 8 : 4, -1);
                 FX(Ground(b.Pos) + stack, 0, 3.5f, 2.9f);
             }
         }

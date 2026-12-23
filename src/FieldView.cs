@@ -142,6 +142,7 @@ internal partial class Battle
         foreach (var b in sites)
         {
             bool seen = b.Team == 0 || Seen(b.Pos);
+            if(aurelia)b.Pad.Shadow.Visible=seen && (!b.Down || b.Age<.87f);
             float build = b.Down ? 1 : Clamp01(.02f + b.Age / 3.4f);
             if (b.Banner != null) b.Banner.Visible = seen && !b.Down && build > .97f;
             if (strait) { if (seen) DrawCoastSite(b, build); }

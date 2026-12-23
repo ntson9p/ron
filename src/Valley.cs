@@ -28,7 +28,7 @@ internal partial class Battle
         if (aurelia)
         {
             var local=BridgeLocal(p);
-            return new(p.X,OnArch(local) ? Deck(local.X) : Ridge(p.X,p.Y),p.Y);
+            return new(p.X,OnArch(local) ? Deck(local.X) : FloorHeight(p),p.Y);
         }
         float y = Land(p.X, p.Y);
         if (OnBridge(p)) y = Max(y, .88f - .4f * Pow(Abs(p.X - Bend(Span(p.Y))) / 9, 2));
@@ -89,7 +89,7 @@ internal partial class Battle
     }
     void Surface()
     {
-        const int nx = 184, nz = 184;
+        const int nx = TerrainN, nz = TerrainN;
         int count = (nx + 1) * (nz + 1);
         var points = new Vector3[count]; var tex = new Vector2[count]; var cols = new Color[count];
         var idx = new int[nx * nz * 6]; int n = 0;
@@ -232,15 +232,16 @@ internal partial class Battle
     }
     static Transform3D Shadow(Vector3 p, float width, float depth) => new(Basis.Identity.Scaled(new Vector3(width, 1, depth)), p + Vector3.Up * .075f);
     static int Footprint(Site site) => site.Art >= 0 ? (int)Round(site.Width * .4f) : site.Kind == 0 ? 3 : site.Kind == 4 ? 6 : 5;
+    static bool Occupies(Site b,Vector2 p) => b.Pad!=null ? b.Pad.Distance(p)<=1 : p.DistanceTo(b.Pos)<=Footprint(b)+1;
     void SetFootprint(Site site, bool block)
     {
-        int r = Footprint(site);
+        int r = aurelia ? (int)Ceiling(site.Pad.Half.Length()+.5f) : Footprint(site);
         for (int x = -r; x <= r; x++) for (int z = -r; z <= r; z++)
-                if (x * x + z * z <= (r + .55f) * (r + .55f))
+                if (aurelia ? site.Pad.Blocks(site.Pos+new Vector2(x,z)) : x*x+z*z <= (r+.55f)*(r+.55f))
                 {
                     var cell = Cell(site.Pos + new Vector2(x, z));
                     if (!block && aurelia && (permanent.Contains(cell) || sites.Exists(other => other != site && (!other.Down || other.Age < 2 || other.Age >= 16) &&
-                        other.Pos.DistanceSquaredTo(cell) <= Pow(Footprint(other)+.55f,2)))) continue;
+                        other.Pad.Blocks(cell)))) continue;
                     nav.SetPointSolid(cell, block);
                 }
     }

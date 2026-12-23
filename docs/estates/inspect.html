@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Farwater · Foundation inspection</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#101d23;color:#f4ebd7;font:16px/1.5 system-ui,sans-serif}
+main{min-height:100svh;max-width:1160px;display:grid;grid-template-columns:minmax(240px,300px) minmax(0,720px);align-items:center;justify-content:center;padding:22px;gap:clamp(24px,5vw,68px);margin:auto}
+small{letter-spacing:.17em;font-size:12px;color:#edbf70;font-weight:700}
+h1{font:500 clamp(34px,3.3vw,48px)/1.06 Georgia,serif;margin:.4em 0}
+p{color:#c3d6d6;max-width:42ch;margin:1em 0}
+nav{display:flex;flex-wrap:wrap;gap:7px;margin:1.5em 0}
+button{background:#16292e;border:1px solid #436066;color:#d0e4e4;padding:9px 11px;border-radius:4px;font:inherit;font-size:14px;cursor:pointer}
+button[aria-pressed=true]{background:#e8bc73;border-color:#e8bc73;color:#192529}
+button:hover{border-color:#fff1ce}
+button:focus-visible,input:focus-visible{outline:3px solid white;outline-offset:4px}
+a{color:#edbf70;text-underline-offset:4px}
+figure{margin:0;width:100%;max-width:min(720px,calc((100svh - 118px)*1.07143));justify-self:center}
+#view{position:relative;border:1px solid #627a76;box-shadow:0 14px 52px #081317;--split:50%}
+img{display:block;width:100%;height:auto}
+#terrain{position:absolute;inset:0;clip-path:inset(0 0 0 var(--split))}
+#view:after{content:"";position:absolute;inset:0 auto 0 var(--split);width:1px;background:#fff0c7;pointer-events:none}
+input{width:100%;margin:14px 0 0;accent-color:#f9cd82;cursor:ew-resize}
+figcaption{display:flex;justify-content:space-between;gap:12px;color:#cededb;font-size:14px}
+@media(max-width:780px){main{display:flex;flex-direction:column;gap:12px;align-items:center}section{width:100%;max-width:580px}h1{font-size:30px}p{font-size:14px;max-width:none;margin:.45em 0}nav{margin:.55em 0}figure{max-width:580px}}
+</style>
+<main>
+<section>
+<small>FARWATER &nbsp; / &nbsp; AURELIA</small>
+<h1>Where the walls meet the ground</h1>
+<p>Move the slider to switch between a level grid and the hillside in Godot. Watch the door threshold and the outside corners. The camera stays fixed.</p>
+<nav aria-label="Building">
+<button aria-pressed="true" data-model="castello">Castle</button>
+<button aria-pressed="false" data-model="basilica">Basilica</button>
+<button aria-pressed="false" data-model="tower">Watchtower</button>
+</nav>
+<p>Each square measures one metre. The gold line marks the outer edge of the foundation. Both views hide shadows from nearby objects and other scenery.</p>
+<p><a href="oldtown.png">See the town in play</a></p>
+</section>
+<figure>
+<div id="view">
+<img id="grid" width="720" height="672" src="castello-grid.png" alt="Castle on the reference grid">
+<img id="terrain" width="720" height="672" src="castello-base.png" alt="Castle on its stone foundation">
+</div>
+<input type="range" min="0" max="100" value="50" id="divider" aria-label="Percentage of reference grid shown">
+<figcaption><span>Level reference plane</span><span>Stone and soil</span></figcaption>
+</figure>
+</main>
+<script>
+const range=document.querySelector('#divider');
+const view=document.querySelector('#view');
+function show(){view.style.setProperty('--split',range.value+'%')}
+range.addEventListener('input',show);
+show();
+for(const button of document.querySelectorAll('button')){
+    button.addEventListener('click',()=>{
+        for(const other of document.querySelectorAll('button'))other.setAttribute('aria-pressed',String(other===button));
+        const grid=document.querySelector('#grid'),terrain=document.querySelector('#terrain');
+        grid.src=button.dataset.model+'-grid.png';
+        terrain.src=button.dataset.model+'-base.png';
+        grid.alt=button.textContent+' on the reference grid';
+        terrain.alt=button.textContent+' on its stone foundation';
+    });
+}
+</script>
+</html>

@@ -49,6 +49,7 @@ internal partial class Battle
     }
     Site PickCoastSite(Vector2 p)
     {
+        if(aurelia)return PickEstate(p);
         Site found = null;
         foreach (var b in sites)
         {
@@ -128,12 +129,13 @@ internal partial class Battle
     {
         float w=b.Width;
         if (Abs(b.Pos.X-focus.X)>screen.X/(2*orderScale)+w || Abs(b.Pos.Y-focus.Y)>size/(2*Sin(Tilt))+w*2.2f) return;
+        if(aurelia){ DrawEstate(b,build); return; }
         int id=b.Art, sheet=id/6;
         var center=Ground(b.Pos);
         center.Y=Max(.07f,center.Y);
         var front=center+Vector3.Back*w*.31f;
         float h = w*(b.Down ? 1 : build);
-        float baseY=aurelia?valleyFeet[id]:bottoms[id];
+        float baseY=bottoms[id];
         var home=Upright(front,w,h,baseY);
         float intensity=b.Down ? Clamp01(1-b.Age*.83f) : build;
         var tint=b.Team==0 ? new Color(.98f,1,1) : new Color(1,.966f,.91f);
@@ -147,7 +149,7 @@ internal partial class Battle
         if (b.Down && b.Age>.32f || !b.Down && build<.7f)
         {
             float reveal=b.Down ? Clamp01((b.Age-.32f)*1.7f) : 1-build/.7f;
-            district[1].Add(Upright(front+new Vector3(0,.02f,.04f),w,w*.8f*reveal,aurelia?.97f:.85f),White(.99f),Index(aurelia?11:10));
+            district[1].Add(Upright(front+new Vector3(0,.02f,.04f),w,w*.8f*reveal,.85f),White(.99f),Index(10));
         }
         if(intensity>0 && !economy)
             cast[sheet].Add(Cast(center+Vector3.Back*w*.16f,w,w*intensity,baseY),White(.46f),Index(id));
@@ -156,6 +158,12 @@ internal partial class Battle
     void FlushCoast()
     {
         foreach(var mat in leaves)mat.SetShaderParameter("clock_time",time);
+        if(aurelia)
+        {
+            foreach(var layer in estates)layer.Flush();
+            ruins.Flush();
+            return;
+        }
         foreach(var layer in district) layer.Flush();
         foreach(var layer in cast) layer.Flush();
     }

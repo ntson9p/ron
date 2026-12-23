@@ -184,7 +184,7 @@ internal partial class Battle : Node3D
             case Key.Key2: SelectKind(1); break;
             case Key.Key3: SelectKind(2); break;
             case Key.Home: focus = Vector2.Zero; follow = null; targetSize = Overview; mouse=Vector2.Zero; break;
-            case Key.J: if (strait) { follow = null; focus = new(-35, -11); targetSize = 29; mouse=Vector2.Zero; } break;
+            case Key.J: if (strait) { follow = null; focus = new(-35, aurelia ? -17 : -11); targetSize = 29; mouse=Vector2.Zero; } break;
             case Key.B:
                 var b = PickSite(mouse) ?? sites.FirstOrDefault(t => !t.Down && t.Team == 1 && Seen(t.Pos));
                 if (b != null) Wreck(b); break;

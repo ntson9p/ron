@@ -46,6 +46,43 @@ internal partial class Battle
         if (!pass) throw new InvalidOperationException("FAILED " + note);
         GD.Print("PASS ", note);
     }
+    void CheckTerraces()
+    {
+        float leastGap=float.PositiveInfinity;
+        float minCover=float.PositiveInfinity, maxClearance=0;
+        int samples=0;
+        foreach(var b in sites)
+        {
+            var pad=b.Pad;
+            foreach(var other in sites)
+            {
+                if(other==b)continue;
+                var q=other.Pad;
+                float extent(Plinth a,Vector2 axis)=>Abs(axis.Dot(a.X))*a.Half.X+Abs(axis.Dot(a.Z))*a.Half.Y;
+                float gap=float.NegativeInfinity;
+                foreach(var axis in new[]{pad.X,pad.Z,q.X,q.Z})
+                    gap=Max(gap,Abs(axis.Dot(b.Pos-other.Pos))-extent(pad,axis)-extent(q,axis));
+                leastGap=Min(leastGap,gap);
+            }
+            for(int x=-16;x<=16;x++)
+            for(int z=-16;z<=16;z++)
+            {
+                var p=pad.Point(pad.Half.X*x*.062499f,pad.Half.Y*z*.062499f);
+                float soil=Ridge(p.X,p.Y);
+                minCover=Min(minCover,Min(pad.Top-soil,soil-pad.Bottom));
+                maxClearance=Max(maxClearance,pad.Top-soil);
+                if(Ground(p).Y!=pad.Top || OnArch(BridgeLocal(p),3.1f) || Abs(p.X-Bend(p.Y))<=Bank(p.Y) ||
+                    !nav.IsPointSolid(Cell(p)) && pad.Blocks(Cell(p)))
+                    throw new InvalidOperationException($"Unseated or unblocked {b.Title} at {p}");
+                samples++;
+            }
+        }
+        Require(sites.Select(b=>b.Art).Distinct().Count()==Estate.Library.Length,"all estate models in use");
+        Require(leastGap>.5f,$"separate rotated foundations, minimum gap {leastGap:F3} m");
+        Require(minCover>.09f,$"{samples} seated samples, margin {minCover:F3} m, maximum wall {maxClearance:F3} m");
+        Require(sites.All(b=>!permanent.Contains(Cell(b.Pos))),"clear plot centers after demolition");
+        Require(sites.All(b=>b.Pad.Shadow.Mesh!=null),"terraced shadow receivers");
+    }
     void CheckFrame(ref float dt)
     {
         testFrame++;
@@ -87,7 +124,8 @@ internal partial class Battle
                 if (strait)
                 {
                     Require(sites.Count == 42 && sites.All(b => nav.IsPointSolid(Cell(b.Pos))), "42 blocked lots");
-                    Require(sites.All(b => b.Art >= 0 && b.Art != 10 && b.Art <= 11), "district artwork");
+                    Require(sites.All(b => b.Art>=0 && (aurelia ? b.Art<Estate.Library.Length : b.Art!=10 && b.Art<=11)), "district artwork");
+                    if(aurelia)CheckTerraces();
                 }
                 Require(units.Count(u => u.Kind == 0) == 300 && units.Count(u => u.Kind == 1) == 10 && units.Count(u => u.Kind == 2) == 5, "force counts");
                 Require(sites.Select(b => b.Kind).Distinct().Count() == 5, "building types");
@@ -124,7 +162,7 @@ internal partial class Battle
             case 137: if (strait)
                 {
                     Capture("oldtown");
-                    Require(focus.DistanceTo(new Vector2(-35,-11))<1 && Abs(size-29)<.1f,"town camera");
+                    Require(focus.DistanceTo(new Vector2(-35,aurelia ? -17 : -11))<1 && Abs(size-29)<.1f,"town camera");
                     var hotel=sites[2];
                     Require(PickSite(Project(Ground(hotel.Pos)+Vector3.Up*3.5f))==hotel,"hotel targeting");
                     Action(Key.F2); Action(Key.C);

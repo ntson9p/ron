@@ -67,7 +67,7 @@ internal partial class Battle
         var center=Across(Span(p.Y),v.X,Mathf.Clamp(v.Y,-1.14f,1.14f));
         return nav.IsPointSolid(Cell(center))?p:center;
     }
-    float Ridge(float x,float z)
+    float RawRidge(float x,float z)
     {
         float dist=Abs(x-Bend(z))-Bank(z);
         float high=Mathf.SmoothStep(29,69,Max(Abs(x),Abs(z)));
@@ -81,24 +81,23 @@ internal partial class Battle
         (int art,int x,int z,float width)[] lots=[
             (2,-41,-10,10), (6,-26,8,10), (0,-31,-17,16), (3,-38,17,11), (7,-14,-18,7),
             (4,34,-16,9), (7,22,-5,8), (1,34,12,14), (8,20,17,8), (6,39,-22,12),
-            (2,-43,-21,10),(5,-32,-6,9),(4,-45,3,10),(2,-53,-11,10),
-            (1,-54,-24,13),(5,-46,15,8),(8,-16,3,7),(4,-24,20,8),
+            (9,-43,-21,10),(5,-32,-6,9),(4,-45,3,10),(10,-53,-11,10),
+            (1,-54,-24,13),(5,-48,15,8),(8,-16,3,7),(4,-21,18,8),
             (7,-37,29,7),(6,-45,40,11),(4,-55,33,8),(3,-14,-42,11),
             (4,-22,-50,9),(8,-3,-43,8),(5,-9,-56,7),(2,-61,15,9),
             (7,-56,4,7),(0,50,-4,16),(5,31,-3,9),(2,39,-6,9),
-            (4,45,9,9),(5,43,19,8),(3,53,27,12),(8,22,34,8),
+            (4,46,9,9),(5,43,19,8),(3,53,27,12),(8,22,34,8),
             (2,11,38,9),(4,2,45,9),(6,11,52,10),(7,-5,52,8),
-            (8,29,-40,9),(4,40,-36,10),(3,50,-30,11),(7,7,-49,7)
+            (8,34,-44,9),(4,40,-36,10),(3,50,-30,11),(7,7,-49,7)
         ];
-        string[] names=["Castello","Basilica","Piazza","Windmill","Farmhouse","Exchange","Command post","Watchtower","Battery"];
-        float[] footY=[.964f,.967f,.969f,.963f,.951f,.944f,.961f,.98f,.92f,.94f,.95f,.97f];
+        string[] names=["Castello","Basilica","Piazza","Windmill","Farmhouse","Exchange","Command post","Watchtower","Battery","Council hall","Inn"];
         for(int i=0;i<lots.Length;i++)
         {
             var l=lots[i]; var b=sites[i];
             b.Art=l.art; b.Width=l.width; b.Pos=new(l.x,l.z); b.Title=names[l.art];
             b.Team=l.x<Bend(l.z)?0:1;
         }
-        valleyFeet=footY;
+        PrepareTerraces();
         void Way(float width, params Vector2[] points)
         {
             for(int j=1;j<points.Length;j++)
@@ -133,7 +132,6 @@ internal partial class Battle
             unit.Home=Across(z,side*x,across);
         }
     }
-    float[] valleyFeet;
     float TrackDistance(Vector2 p)
     {
         float best=20;
@@ -182,10 +180,7 @@ internal partial class Battle
             });
         }
         foreach(var s in sites)
-            Stamp(town,s.Pos,Vector2.One*16,p=>{
-                var v=(p-s.Pos).Abs();
-                return (v.X+v.Y)*.77f-s.Width*.448f;
-            });
+            Stamp(town,s.Pos,Vector2.One*16,p=>s.Pad.Distance(p)-.44f);
         foreach(var f in fields)
             Stamp(farm,f.Center,Vector2.One*16,p=>{
                 var v=(p-f.Center).Rotated(-f.Angle).Abs()-f.Radius;
@@ -351,14 +346,7 @@ internal partial class Battle
     void DressValley()
     {
         LightMap();
-        for(int s=0;s<2;s++)
-        {
-            string name=s==0?"borgo":"outpost";
-            var card=Card(SetArt(name));
-            card.SubdivideWidth=1;
-            district[s]=new(this,card,348,"Estate"+s);
-            cast[s]=new(this,new QuadMesh{Material=SetArt(name,false,true),SubdivideWidth=6,SubdivideDepth=6},52,"BuildingShade"+s);
-        }
+        BuildEstates();
         foreach(int z in new[]{-29,0,29}) Viaduct(z);
         var canopy=Scenery(Card(SetArt("canopy",true)),2200,"Grove");
         var projected=Scenery(new QuadMesh{Material=SetArt("canopy",false,true),SubdivideWidth=2,SubdivideDepth=2},2000,"SunShadows");
@@ -371,6 +359,8 @@ internal partial class Battle
         void Place(Vector2 p,int id,float width,float height,bool block=false)
         {
             if(Abs(p.X)>87 || Abs(p.Y)>87 || OnBridge(p))return;
+            foreach(var site in sites)
+                if(site.Pad.Distance(p)<(block?width*.21f:.22f))return;
             var point=Ground(p);
             float root=id switch{0=>.94f,1=>.944f,2=>.974f,3=>.86f,4=>.884f,_=>.9f};
             var start=point;
@@ -392,7 +382,7 @@ internal partial class Battle
         {
             if(Abs(p.X-Bend(p.Y))<Bank(p.Y)+radius || TrackDistance(p)<radius*.76f || FieldDistance(p)<.55f)return false;
             foreach(var site in sites)
-                if(site.Pos.DistanceSquaredTo(p)<Pow(site.Width*.42f+radius*.62f,2))return false;
+                if(site.Pad.Distance(p)<radius*.62f)return false;
             return true;
         }
         // Asymmetric clusters leave the routes to all three bridges readable.
@@ -454,16 +444,17 @@ internal partial class Battle
         foreach(var f in fields)
         {
             var start=f.Center+new Vector2(-f.Radius.X,f.Radius.Y).Rotated(f.Angle);
-            if(!OnBridge(start)){
+            if(!OnBridge(start) && !sites.Exists(b=>b.Pad.Distance(start)<1.2f)){
                 detail.Add(Upright(Ground(start),3.73f,3.24f,.948f),White(),Index(3));
                 shade.Add(Shadow(Ground(start),5,4));
             }
-            var last=Ground(start);
+            Vector3? last=null;
             for(int j=0;j<=f.Radius.X*1.22f;j++)
             {
                 var p=start+new Vector2(1.33f*j,0).Rotated(f.Angle);var pos=Ground(p);
+                if(sites.Exists(b=>b.Pad.Distance(p)<.68f)){last=null;continue;}
                 fence.Box(pos.X,pos.Y+.38f,pos.Z,.132f,.95f,.143f,C("745234"));
-                if(j>0)foreach(float h in new[]{.25f,.64f})fence.Beam(last+Vector3.Up*h,pos+Vector3.Up*h,.091f,C("ad8655"));
+                if(last.HasValue)foreach(float h in new[]{.25f,.64f})fence.Beam(last.Value+Vector3.Up*h,pos+Vector3.Up*h,.091f,C("ad8655"));
                 last=pos;
             }
         }
