@@ -1,3 +1,27 @@
+# Farwater · Breakwater
+
+Defend the riverside base and destroy the radio relay in the northwest. The default scene, `Harbor.tscn`, follows the supplied reference with a fixed isometric view, a fortified perimeter and a mix of infantry, armor, cavalry, aircraft and patrol boats.
+
+![Opening engagement](docs/harbor/base.png)
+
+[Controls and objectives](docs/harbor/play.md) · [Gameplay video](docs/harbor/tour.mp4) · [Release tests](docs/harbor/results.md) · [Artwork and prompts](docs/harbor/artwork.md)
+
+Run **build/harbor/Farwater.exe** or extract **build/Farwater-Breakwater-Windows-x64.zip** and run the copy inside. Press **H** for the field manual, **Space** to pause and **Home** to restore the original framing.
+
+## Building the new scene
+
+Use Godot 4.7.2 .NET with the .NET 8 SDK and matching export templates. Run from the project root.
+
+```powershell
+dotnet build Farwater.csproj
+godot --headless --editor --path . --import
+godot --path .
+New-Item -ItemType Directory -Force build/harbor
+godot --headless --path . --export-release "Windows Desktop" build/harbor/Farwater.exe
+```
+
+The Breakwater code is in `src/Harbor*.cs` and `src/PortHud.cs`. The artwork and shaders are in `assets/harbor/`. Run the previous scenes with `-- --meridian`, `-- --strait` or `-- --classic`. The instructions below cover Iron Meridian. Use its earlier executable for the historical measurements.
+
 # Farwater · Iron Meridian
 
 Lead the Western Guard across an Italian river valley. Two armies of walking machines fight among temples, fortified towers, power stations and high-rise arcologies. Capture North Gate, Crown Bridge and Mill Ford to score one point per second for each crossing you hold. The first army to **100 points** wins.
@@ -51,22 +75,14 @@ This is a single-player graphics and performance prototype. The eras are archite
 
 ## Development
 
-The Windows release is in `build/meridian/`. Previous builds remain in `build/estates/`, `build/aurelia/`, `build/strait/` and `build/windows/`. The new executable also accepts `-- --strait` and `-- --classic` for the last two scenes.
+The Iron Meridian Windows release is in `build/meridian/`. Previous builds remain in `build/estates/`, `build/aurelia/`, `build/strait/` and `build/windows/`.
 
-Use Godot **4.7.2 .NET**, the **.NET 8 SDK** and the Compatibility renderer. Open `project.godot`, build the C# project and press F5. With the Godot .NET console executable available as `godot`, the following PowerShell commands launch the project.
+Use Godot **4.7.2 .NET**, the **.NET 8 SDK** and the Compatibility renderer. Open `Battle.tscn` and press F6 to launch Iron Meridian directly. The following commands also launch this scene.
 
 ```powershell
 dotnet build Farwater.csproj
 godot --headless --editor --path . --import
-godot --path .
-```
-
-For a Windows export, install the matching Godot .NET export templates. Keep the data folder, resource pack, controls and engine and runtime notices alongside the executable.
-
-```powershell
-New-Item -ItemType Directory -Force build/meridian
-Set-Content -LiteralPath build/.gdignore -Value ''
-godot --headless --path . --export-release "Windows Desktop" build/meridian/Farwater.exe
+godot --path . -- --meridian
 ```
 
 For the architecture, use the included renders or rebake them from the project root with Blender 5.3.1. The command regenerates the eleven editable scenes in `build/meridian-models/`, textures in `assets/meridian/` and model measurements in `src/Epochs.cs`. Back up any manually edited files there first. Import the new assets and rebuild the game afterwards.

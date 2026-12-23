@@ -1,0 +1,50 @@
+Godot Engine v4.7.2.stable.mono.official.ed1daf0bf - https://godotengine.org
+OpenGL API 3.3.0 - Build 26.20.100.7870 - Compatibility - Using Device: Intel - Intel(R) UHD Graphics 620
+
+Breakwater   Intel(R) UHD Graphics 620
+Map loaded, 101 units and 80 depth surfaces
+PASS nine unit classes
+PASS opening volley and aircraft
+PASS four facilities
+PASS perimeter wall blocked
+PASS two gate openings
+PASS camera alignment (91, 571)
+PASS camera alignment (840, 714)
+PASS camera alignment (175, 371)
+PASS camera alignment (512, 325)
+PASS vehicle has path (450, 403)
+PASS vehicle traversed gate (450, 403)
+PASS vehicle has path (1114, 405)
+PASS vehicle traversed gate (1114, 405)
+PASS boat navigation and land rejection
+PASS water and bridge
+PASS pause
+PASS click tank
+PASS drag selection
+PASS armor command card
+PASS formation move
+PASS hold
+PASS relay target
+PASS minimap camera
+PASS economy toggle
+PASS audio off
+PASS help
+help  (1920, 1080)
+PASS reserve deployment and cost
+PASS reinforcement cooldown
+PASS targeted missile strike
+mission  (1920, 1080)
+PASS strike damage
+PASS aircraft flight
+PASS radar and motor pool destroyed
+PASS support disabled
+ruins  (1920, 1080)
+PASS headquarters defeat
+PASS reset
+Battle 26.6 s   relay 0   headquarters 2500   lost 18   kills 9
+PASS finite positions
+PASS mission won through combat
+victory  (1920, 1080)
+Autonomous play 77.2 s   lost 27   kills 28   waves 2   winner 1
+PASS reinforcing AI and autonomous combat
+ALL CHECKS PASSED

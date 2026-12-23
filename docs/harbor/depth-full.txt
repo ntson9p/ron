@@ -1,0 +1,27 @@
+Godot Engine v4.7.2.stable.mono.official.ed1daf0bf - https://godotengine.org
+OpenGL API 3.3.0 - Build 26.20.100.7870 - Compatibility - Using Device: Intel - Intel(R) UHD Graphics 620
+
+Breakwater   Intel(R) UHD Graphics 620
+Map loaded, 101 units and 80 depth surfaces
+PASS terrain and model coverage at frame 60, 10 of 21409 samples in clear-color range
+PASS terrain and model coverage at frame 120, 11 of 21409 samples in clear-color range
+PASS terrain and model coverage at frame 180, 7 of 21409 samples in clear-color range
+PASS terrain and model coverage at frame 240, 7 of 21409 samples in clear-color range
+PASS terrain and model coverage at frame 300, 10 of 21409 samples in clear-color range
+PASS terrain and model coverage at frame 360, 3 of 21409 samples in clear-color range
+PASS terrain and model coverage at frame 420, 5 of 21409 samples in clear-color range
+PASS terrain and model coverage at frame 480, 7 of 21409 samples in clear-color range
+late480  (1366, 768)
+PASS terrain and model coverage at frame 540, 10 of 21409 samples in clear-color range
+late540  (1366, 768)
+PASS terrain and model coverage at frame 600, 9 of 21409 samples in clear-color range
+PASS terrain and model coverage at frame 660, 10 of 21409 samples in clear-color range
+PASS terrain and model coverage at frame 720, 10 of 21409 samples in clear-color range
+late720  (1366, 768)
+PASS terrain and model coverage at frame 780, 10 of 21409 samples in clear-color range
+PASS terrain and model coverage at frame 840, 13 of 21409 samples in clear-color range
+PASS terrain and model coverage at frame 900, 11 of 21409 samples in clear-color range
+PASS terrain and model coverage at frame 960, 10 of 21409 samples in clear-color range
+PASS terrain and model coverage at frame 1020, 11 of 21409 samples in clear-color range
+late1020  (1366, 768)
+PASS terrain and model coverage at frame 1080, 11 of 21409 samples in clear-color range

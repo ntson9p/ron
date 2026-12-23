@@ -6,6 +6,8 @@ namespace Farwater;
 
 internal partial class Battle : Node3D
 {
+    [Export] public bool HarborScenario { get; set; }
+    Harbor harbor;
     Camera3D camera;
     Hud hud;
     Vector2 focus, pan, mouse, dragFrom;
@@ -29,6 +31,14 @@ internal partial class Battle : Node3D
     float Overview => aurelia ? 56 : strait ? 51 : 58;
     public override void _Ready()
     {
+        if(HarborScenario && !OS.GetCmdlineUserArgs().Any(s=>s is "--classic" or "--strait" or "--meridian"))
+        {
+            Engine.MaxFps=60;
+            SoundBank();
+            harbor=new Harbor(this);
+            harbor.Start();
+            return;
+        }
         strait = !OS.GetCmdlineUserArgs().Contains("--classic");
         aurelia = strait && !OS.GetCmdlineUserArgs().Contains("--strait");
         massBattle=OS.GetCmdlineUserArgs().Contains("--stress");
@@ -229,6 +239,7 @@ internal partial class Battle : Node3D
     }
     public override void _Input(InputEvent ev)
     {
+        if(harbor!=null){harbor.Handle(ev);return;}
         if (!testing && hud != null) PlayerInput(ev);
     }
     void PlayerInput(InputEvent ev)
@@ -276,6 +287,7 @@ internal partial class Battle : Node3D
     public override void _Process(double delta)
     {
         if (closing)return;
+        if(harbor!=null){harbor.Frame((float)delta);return;}
         float dt = Min((float)delta, .13f);
         Measure();
         if (testing)
