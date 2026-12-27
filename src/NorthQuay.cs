@@ -8,6 +8,33 @@ namespace Farwater;
 
 internal partial class Battle
 {
+    static ArrayMesh ReadShell(System.IO.BinaryReader reader,int n,ShaderMaterial finish,ref int triangles){
+        Vector3 Read()=>new(reader.ReadSingle(),reader.ReadSingle(),reader.ReadSingle());
+        var vertices=new Vector3[n*4];var normals=new Vector3[n*4];var paint=new Color[n*4];
+        var atlas=new Vector2[n*4];var indices=new int[n*6];int k=0;
+        for(int j=0;j<n*4;j+=4){
+            var tint=Color.Color8(reader.ReadByte(),reader.ReadByte(),reader.ReadByte(),reader.ReadByte());
+            var normal=Read();
+            for(int q=j;q<j+4;q++){vertices[q]=Read();normals[q]=normal;paint[q]=tint;}
+            float a=reader.ReadSingle(),b=reader.ReadSingle(),c=reader.ReadSingle(),d=reader.ReadSingle();
+            atlas[j]=new(a,b);atlas[j+1]=new(c,b);atlas[j+2]=new(c,d);atlas[j+3]=new(a,d);
+            indices[k++]=j;indices[k++]=j+1;indices[k++]=j+2;
+            if(vertices[j+2]!=vertices[j+3]){indices[k++]=j;indices[k++]=j+2;indices[k++]=j+3;}
+        }
+        Array.Resize(ref indices,k);
+        triangles+=k/3;
+        using var arrays=new Godot.Collections.Array();
+        arrays.Resize((int)Mesh.ArrayType.Max);
+        arrays[(int)Mesh.ArrayType.Vertex]=vertices;
+        arrays[(int)Mesh.ArrayType.Normal]=normals;
+        arrays[(int)Mesh.ArrayType.Color]=paint;
+        arrays[(int)Mesh.ArrayType.TexUV]=atlas;
+        arrays[(int)Mesh.ArrayType.Index]=indices;
+        var mesh=new ArrayMesh();
+        mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles,arrays);
+        mesh.SurfaceSetMaterial(0,finish);
+        return mesh;
+    }
     internal partial class Harbor
     {
         bool models;
@@ -34,33 +61,10 @@ internal partial class Battle
             groundLight=Lighting();
             yard.SetShaderParameter("irradiance",groundLight);
             int count=reader.ReadInt32();
-            Vector3 Read()=>new(reader.ReadSingle(),reader.ReadSingle(),reader.ReadSingle());
             for(int i=0;i<count;i++){
                 string title=System.Text.Encoding.ASCII.GetString(reader.ReadBytes(40)).TrimEnd('\0');
                 int site=reader.ReadInt32(),n=reader.ReadInt32();
-                var vertices=new Vector3[n*4];var normals=new Vector3[n*4];var paint=new Color[n*4];
-                var atlas=new Vector2[n*4];var indices=new int[n*6];int k=0;
-                for(int j=0;j<n*4;j+=4){
-                    var tint=Color.Color8(reader.ReadByte(),reader.ReadByte(),reader.ReadByte(),reader.ReadByte());
-                    var normal=Read();
-                    for(int q=j;q<j+4;q++){vertices[q]=Read();normals[q]=normal;paint[q]=tint;}
-                    float a=reader.ReadSingle(),b=reader.ReadSingle(),c=reader.ReadSingle(),d=reader.ReadSingle();
-                    atlas[j]=new(a,b);atlas[j+1]=new(c,b);atlas[j+2]=new(c,d);atlas[j+3]=new(a,d);
-                    indices[k++]=j;indices[k++]=j+1;indices[k++]=j+2;
-                    if(vertices[j+2]!=vertices[j+3]){indices[k++]=j;indices[k++]=j+2;indices[k++]=j+3;}
-                }
-                Array.Resize(ref indices,k);
-                quayTriangles+=k/3;
-                using var arrays=new Godot.Collections.Array();
-                arrays.Resize((int)Mesh.ArrayType.Max);
-                arrays[(int)Mesh.ArrayType.Vertex]=vertices;
-                arrays[(int)Mesh.ArrayType.Normal]=normals;
-                arrays[(int)Mesh.ArrayType.Color]=paint;
-                arrays[(int)Mesh.ArrayType.TexUV]=atlas;
-                arrays[(int)Mesh.ArrayType.Index]=indices;
-                var mesh=new ArrayMesh();
-                mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles,arrays);
-                mesh.SurfaceSetMaterial(0,finish);
+                var mesh=ReadShell(reader,n,finish,ref quayTriangles);
                 buildings.Add((app.Put(mesh,title,Transform3D.Identity),site));
             }
             foreach(var _ in exhibits)floors.Add((reader.ReadSingle(),Lighting()));

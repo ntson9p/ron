@@ -1,3 +1,25 @@
+# Farwater · The Trading Ports
+
+Run **build/cities/Farwater.exe** or extract **build/Farwater-Trading-Ports-Windows-x64.zip**. Use **1** for medieval Saffron Bay, **2** for Enlightenment Bellhaven and **3** for modern Port Azure. Hold **Alt** to name civic sites. Press **C** to see the City Center, **F** for the flagship or **I** to orbit a selected model. **H** opens the controls.
+
+![Saffron Bay](docs/tide/saffron-field.png)
+
+[Compare the three ports](docs/tide/gallery.html) · [Watch the tour](docs/tide/tour.mp4) · [Controls](docs/tide/play.md) · [Windows performance](docs/tide/results.md) · [Artwork, prompts and rebuild](docs/tide/artwork.md)
+
+The default Godot scene is `Cities.tscn`. The simulation and renderer are in `src/Tide*.cs` and `assets/tide/`. The three editable Blender scenes are in `build/cities-models/`. Run `Farwater.exe -- --quay` to open North Quay.
+
+## Building the current game on Windows
+
+Use Godot 4.7.2 .NET with the .NET 8 SDK and matching export templates. The prepared geometry is included.
+
+```powershell
+dotnet build Farwater.csproj
+godot --headless --editor --path . --import
+godot --path .
+New-Item -ItemType Directory -Force build/cities
+godot --headless --path . --export-release "Windows Desktop" build/cities/Farwater.exe
+```
+
 # Farwater · North Quay
 
 Run **build/quay/Farwater.exe** on Windows x64 or extract **build/Farwater-North-Quay-Windows-x64.zip**. Press **I** to pause the battle and inspect the headquarters. Press **F3–F8** to change buildings, drag to orbit, scroll to zoom and press **Esc** to return. Press **E** during play to switch to economy rendering.
@@ -6,19 +28,7 @@ Run **build/quay/Farwater.exe** on Windows x64 or extract **build/Farwater-North
 
 [Interactive comparison](docs/dock/compare.html) · [In-game tour](docs/dock/tour.mp4) · [Game controls](docs/dock/play.md) · [Measurements](docs/dock/results.md) · [Artwork and rebuild](docs/dock/artwork.md)
 
-The default scene is `Quay.tscn`. Buildings are original 3D meshes with baked daylight. The ground and bridges retain the fixed perspective of the reference. See `src/NorthQuay.cs` for the loader, `src/QuayViewer.cs` for inspection and `assets/dock` for the renderer and baked geometry. The editable model is `build/quay-models/NorthQuay.blend`.
-
-## Building on Windows
-
-Use Godot 4.7.2 .NET with the .NET 8 SDK and matching export templates. Run from the project root. The prepared geometry is included.
-
-```powershell
-dotnet build Farwater.csproj
-godot --headless --editor --path . --import
-godot --path .
-New-Item -ItemType Directory -Force build/quay
-godot --headless --path . --export-release "Windows Desktop" build/quay/Farwater.exe
-```
+The military scene is `Quay.tscn`. Buildings are original 3D meshes with baked daylight. The ground and bridges retain the fixed perspective of the reference. See `src/NorthQuay.cs` for the loader, `src/QuayViewer.cs` for inspection and `assets/dock` for the renderer and baked geometry. The editable model is `build/quay-models/NorthQuay.blend`.
 
 Use `-- --breakwater` for the earlier scene. Run the other prototypes with `-- --meridian`, `-- --strait` or `-- --classic`.
 

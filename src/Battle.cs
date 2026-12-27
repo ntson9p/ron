@@ -9,6 +9,8 @@ internal partial class Battle : Node3D
     [Export] public bool HarborScenario { get; set; }
     [Export] public bool QuayScenario { get; set; }
     Harbor harbor;
+    [Export] public bool CitiesScenario { get; set; }
+    Tide tide;
     Camera3D camera;
     Hud hud;
     Vector2 focus, pan, mouse, dragFrom;
@@ -32,6 +34,13 @@ internal partial class Battle : Node3D
     float Overview => aurelia ? 56 : strait ? 51 : 58;
     public override void _Ready()
     {
+        if(CitiesScenario&&!OS.GetCmdlineUserArgs().Any(s=>s is "--quay" or "--breakwater" or "--classic" or "--meridian" or "--strait")){
+            Engine.MaxFps=60;
+            SoundBank();
+            tide=new Tide(this);
+            tide.Start();
+            return;
+        }
         if(HarborScenario && !OS.GetCmdlineUserArgs().Any(s=>s is "--classic" or "--strait" or "--meridian"))
         {
             Engine.MaxFps=60;
@@ -240,6 +249,7 @@ internal partial class Battle : Node3D
     }
     public override void _Input(InputEvent ev)
     {
+        if(tide!=null){tide.Handle(ev);return;}
         if(harbor!=null){harbor.Handle(ev);return;}
         if (!testing && hud != null) PlayerInput(ev);
     }
@@ -288,6 +298,7 @@ internal partial class Battle : Node3D
     public override void _Process(double delta)
     {
         if (closing)return;
+        if(tide!=null){tide.Frame((float)delta);return;}
         if(harbor!=null){harbor.Frame((float)delta);return;}
         float dt = Min((float)delta, .13f);
         Measure();

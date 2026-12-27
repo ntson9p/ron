@@ -8,3 +8,4 @@ build/
 *.user
 *.tmp
 __pycache__/
+/temp/**

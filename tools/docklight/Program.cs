@@ -1,4 +1,5 @@
 using System.Numerics;
+using System.IO.Compression;
 using static System.MathF;
 using V=System.Numerics.Vector3;
 
@@ -21,10 +22,11 @@ class Program
     static List<Part> parts = new();
     static int height,offset;
     static Sample[] texels;
+    static byte[] trees;
     static V Read(BinaryReader r)=>new(r.ReadSingle(),r.ReadSingle(),r.ReadSingle());
     static void ReadMesh()
     {
-        using var r=new BinaryReader(File.OpenRead("build/dock-cache/shell.raw"));
+        using var r=new BinaryReader(File.OpenRead(port==null?"build/dock-cache/shell.raw":$"build/cities-cache/{port}.raw"));
         int count=r.ReadInt32();
         for(int i=0;i<count;i++)
         {
@@ -38,10 +40,12 @@ class Program
                 float a=Max(V.Distance(f.A,f.B),V.Distance(f.C,f.D));
                 float b=f.C==f.D?V.Distance(f.B,f.C):Max(V.Distance(f.A,f.D),V.Distance(f.B,f.C));
                 int span=Min(a,b)<1.5f?10:360;
-                f.W=Math.Min(span,1+(int)(a*.98f));
-                f.H=Math.Min(span,1+(int)(b*.98f));
+                float density=port==null?.98f:part.Site==17?0:part.Site>=100?.34f:.85f;
+                f.W=Math.Min(span,1+(int)(a*density));
+                f.H=Math.Min(span,1+(int)(b*density));
             }
         }
+        if(port!=null)trees=r.ReadBytes((int)(r.BaseStream.Length-r.BaseStream.Position));
     }
     static void Allocate()
     {
@@ -108,7 +112,7 @@ class Program
         V center=stage==null?new V(672,680,64):new V(stage.X,stage.Y/Sin(.59f),20);
         float sx=size/2-V.Dot(s,center)+.5f,sy=size/2-V.Dot(t,center)+.5f;
         V Project(V p)=>new(V.Dot(p,s)+sx,V.Dot(p,t)+sy,V.Dot(p,dir));
-        foreach(var part in parts.Where((p,i)=>stage==null?p.Site<4&&i!=7:stage.Indices.Contains(i)))
+        foreach(var part in parts.Where((p,i)=>port!=null?p.Site<100:stage==null?p.Site<4&&i!=7:stage.Indices.Contains(i)))
         foreach(var f in part.Faces)
         {
             var a=Project(f.A);var b=Project(f.B);var c=Project(f.C);
@@ -141,7 +145,8 @@ class Program
     static void Save()
     {
         Directory.CreateDirectory("assets/dock");
-        using var w=new BinaryWriter(File.Create("assets/dock/quay.dat"));
+        using var file=File.Create(port==null?"assets/dock/quay.dat":$"assets/tide/{port}.dat");
+        using var w=new BinaryWriter(port==null?file:new BrotliStream(file,CompressionLevel.Fastest));
         w.Write(0x51555932);
         void Layer(int x,int y,int start)
         {
@@ -157,9 +162,10 @@ class Program
         }
         Layer(Width,height,0);
         Layer(Ground,Ground,offset);
-        w.Write(parts.Count);
+        var rendered=parts.Where(p=>port==null||p.Site!=17).ToList();
+        w.Write(rendered.Count);
         void Vector(V p){w.Write(p.X);w.Write(p.Z);w.Write(p.Y);}
-        foreach(var part in parts)
+        foreach(var part in rendered)
         {
             w.Write(part.Label);w.Write(part.Site);w.Write(part.Faces.Length);
             foreach(var f in part.Faces)
@@ -170,6 +176,7 @@ class Program
                 w.Write((f.X+f.W-.5f)/Width);w.Write((f.Y+f.H-.5f)/height);
             }
         }
+        if(port!=null){w.Write(trees);return;}
         const int N=864;
         texels=new Sample[N*N];
         foreach(var s in stages)
@@ -200,8 +207,10 @@ class Program
             if(stage==null&&i%12==11)Console.WriteLine($"Skylight {i+1}/{Hemisphere}");
         }
     }
-    static void Main()
+    static string port;
+    static void Main(string[] args)
     {
+        if(args.Length>0)port=int.Parse(args[0]).ToString();
         ReadMesh();Allocate();Bake();
         Save();
     }

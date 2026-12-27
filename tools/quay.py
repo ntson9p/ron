@@ -855,7 +855,9 @@ def rubble():
                     if i%3==0:beam((-6,0,h*.45),(12,0,h+8),1.73,iron)
 def build():
     command();fortifications();radar();industry();city();rubble()
-    with open(work/'shell.raw','wb') as output:
+    write_geometry(work/'shell.raw')
+def write_geometry(path):
+    with open(path,'wb') as output:
         output.write(struct.pack('<i',len(groups)))
         for label,site,faces in groups:
             output.write(struct.pack('<40sii',label.encode(),site,len(faces)))
@@ -863,7 +865,7 @@ def build():
                 output.write(bytes(c))
                 output.write(struct.pack('<12f',*(x for p in (*f,f[-1])[:4] for x in p)))
             print(label,len(faces))
-def write_blend():
+def write_blend(path=None,show_all=False):
     bpy.ops.wm.read_factory_settings(use_empty=True)
     scene=bpy.context.scene
     mats={}
@@ -882,13 +884,13 @@ def write_blend():
         obj=bpy.data.objects.new(label,mesh)
         scene.collection.objects.link(obj)
         obj['Facility']=site
-        obj.hide_render=site>=4
-        obj.hide_set(site>=4)
+        obj.hide_render=not show_all and site>=4
+        obj.hide_set(not show_all and site>=4)
         material_index={}
         for polygon,c in zip(mesh.polygons,colors):
             if c not in mats:
                 mat=bpy.data.materials.new('Finish %02d / %02x%02x%02x'%(c[3],*c[:3]))
-                if not mat.use_nodes:mat.use_nodes=True
+                if bpy.app.version<(5,0,0):mat.use_nodes=True
                 col=tuple((x/255.)**2.2 for x in c[:3])+(1,)
                 b=mat.node_tree.nodes.get('Principled BSDF')
                 mat.diffuse_color=col;b.inputs['Base Color'].default_value=col
@@ -921,7 +923,7 @@ def write_blend():
                 area.spaces.active.shading.color_type='MATERIAL'
                 area.spaces.active.overlay.show_overlays=False
     bpy.context.preferences.filepaths.save_version=0
-    bpy.ops.wm.save_as_mainfile(filepath=str(out/'NorthQuay.blend'),compress=True)
+    bpy.ops.wm.save_as_mainfile(filepath=str(path or out/'NorthQuay.blend'),compress=True)
 if __name__=='__main__':
     build()
     if bpy:write_blend()
