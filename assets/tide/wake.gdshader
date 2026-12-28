@@ -13,9 +13,8 @@ void fragment(){
     float rim=1.-smoothstep(.008,.052,abs(f-.158*sqrt(max(.0,along))-.098*along));
     float trail=(1.-smoothstep(.011,.22,b))*smoothstep(.66,1.05,along)*wave;
     float wake=(rim*(.38+wave*.64)+trail)*smoothstep(.0,.11,along)*(1.-smoothstep(.77,1.78,along));
-    if(anchored)wake*=.061;
+    if(anchored)wake=0.;
     float dark=1.-smoothstep(.77,1.02,length((p-vec2(-.036,.017))*vec2(1.87,6.13)));
-    float reflection=(1.-smoothstep(.24,1.,length((p-vec2(-.18,.022))*vec2(1.61,4.1))))*ripple;
     ALBEDO=mix(vec3(.007,.063,.078),vec3(.827,.964,.982),smoothstep(.0,.36,wake));
-    ALPHA=clamp(wake*.83+dark*.71+reflection*.38,0.,.95);
+    ALPHA=clamp(wake*.83+dark*.65,0.,.95);
 }

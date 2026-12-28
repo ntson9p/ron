@@ -4,6 +4,9 @@ uniform sampler2D atlas:source_color,filter_linear_mipmap,repeat_disable;
 uniform sampler2D irradiance:filter_linear,repeat_disable;
 uniform sampler2D noise_tex:filter_linear_mipmap,repeat_enable;
 uniform float clock;
+uniform sampler2D mirror:filter_linear,repeat_disable;
+uniform bool reflect_sea;
+uniform bool sparkle;
 uniform int era;
 varying vec2 world;
 void vertex(){
@@ -74,6 +77,19 @@ void fragment(){
         c=mix(vec3(.041,.256,.366),vec3(.081,.548,.538),shallows);
         c+=t*vec3(.54,.57,.57)+r*.24-vec3(.041,.132,.124);
         c+=.071*swell+.088*broad;
+        if(reflect_sea){
+            // The second camera looks up through the water plane. Its vertical axis is reversed.
+            float roll=noise_at(world*vec2(.043,.416)+vec2(.63,-.95)*clock)-.5;
+            vec2 coord=world*vec2(1./1664.,.556361/936.);
+            coord+=vec2(5.5*roll+2.7*swell,2.3*roll+1.48*swell)/vec2(1664.,936.);
+            vec4 ref=texture(mirror,vec2(coord.x,1.-coord.y));
+            vec3 glass=ref.rgb*vec3(.73,.79,.85)+vec3(.0,.067,.094);
+            c=mix(c,glass,ref.a*clamp(.68+roll*.39+swell*.22,.28,.9));
+        }
+        if(sparkle){
+            float glints=noise_at(world*vec2(.187,.78)+vec2(1.,-1.77)*clock);
+            c+=vec3(.8,.76,.608)*smoothstep(.91,1.14,glints+swell*.57);
+        }
         c=mix(c,vec3(.615,.792,.655),1.-smoothstep(2.,39.,depth+swell*11.));
         float wave=sin(depth*.34+clock*1.58+swell*1.46+q.x*.068);
         float foam=(smoothstep(.56,1.,wave)*.74+.12)*(1.-smoothstep(0.,46.,depth));

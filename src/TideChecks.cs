@@ -18,7 +18,7 @@ internal partial class Battle
         readonly List<double> timings=new();
         void InitRun(string[] options){
             args=options;
-            automated=args.Any(x=>x is "--catalog" or "--check" or "--tour" or "--benchmark");
+            automated=args.Any(x=>x is "--catalog" or "--check" or "--tour" or "--benchmark" or "--sortie" or "--flight-film" or "--flight-check");
             if(!automated)return;
             output=args.FirstOrDefault(x=>x.StartsWith("--out="))?[6..]??ProjectSettings.GlobalizePath("user://cities");
             System.IO.Directory.CreateDirectory(output);
@@ -34,6 +34,9 @@ internal partial class Battle
         void Run(ref float dt){
             frame++;
             dt=1/30f;
+            if(args.Contains("--sortie")){AirGallery();return;}
+            if(args.Contains("--flight-film")){AirFilm();return;}
+            if(args.Contains("--flight-check")){AirTest();return;}
             if(args.Contains("--benchmark")){
                 var now=Time.GetTicksUsec();
                 if(frame>60)timings.Add((now-previous)/1000d);
@@ -85,6 +88,140 @@ internal partial class Battle
             if(n==33){Inspect();ResetView();}
         }
         int assertions;
+        void AirGallery(){
+            string[] names=["battle","deck","launch","dogfight","salvo","flares","impact","final","touchdown","sunset","settings","raptor","flanker","carrier","sentinel","water","flat","saffron","bellhaven"];
+            int index=(frame-1)/6;
+            if(index==names.Length){app.FinishGame();return;}
+            if(frame%6==0)Capture(names[index]);
+            if(frame%6!=1)return;
+            if(inspect)Inspect();
+            if(index>16)Switch(index-17);else Switch(2);
+            ResetView();hidden=index!=0;paused=false;panel=false;
+            if(index<=16){
+                air.Time=index switch{0=>7.14f,1=>.8f,2=>3.29f,3=>7.47f,4=>10.84f,5=>11.74f,6=>12.97f,7=>34.71f,8=>35.68f,_=>20.64f};
+                if(index is 1 or 2 or 7 or 8)FlightKey(Key.B);
+                if(index==2){tracking=2;zoom=goal=4;air.Lead=0;}
+                if(index==3){zoom=goal=2.65f;focus=new(1205,274);}
+                if(index==4||index==5){zoom=goal=1.97f;focus=new(432,256);}
+                if(index==6){zoom=goal=2.28f;focus=new(260,187);}
+                if(index==9||index==10)Change(7);
+                if(index==10){hidden=false;Hotkey(Key.G);}
+                if(index>=11&&index<=14){selected=index switch{11=>21,12=>22,13=>20,_=>25};Inspect();yaw=-.59f;pitch=.61f;}
+                if(index==15||index==16){FocusOn(100);zoom=goal=2.27f;}
+                if(index==16)Change(10);
+            }else Change(11);
+        }
+        void AirFilm(){
+            if(frame>1200){app.FinishGame();return;}
+            if(frame==1){Switch(2);FlightKey(Key.K);hidden=true;}
+            if(frame==59||frame==272||frame==706){
+                tracking=2;air.Lead=0;zoom=goal=frame==59?4.7f:3.77f;
+            }
+            if(frame==185||frame==346||frame==498||frame==597||frame==840||frame==985){
+                tracking=0;
+                (focus,zoom)=frame switch{
+                    185=>(new Vector2(1160,264),1.96f),
+                    346=>(new Vector2(363,201),2.06f),
+                    498=>(MapCenter,1),
+                    597=>(new Vector2(1042,233),1.94f),
+                    840=>(new Vector2(896,546),1.49f),
+                    _=>(new Vector2(1140,735),2.37f)};
+                goal=zoom;
+            }
+            if(frame==416||frame==919){tracking=2;air.Lead=0;zoom=goal=3.74f;}
+            if(frame==1042)FlightKey(Key.B);
+        }
+        void AirTest(){
+            void Verify(bool valid,string name){
+                if(!valid)throw new InvalidOperationException($"Flight test {frame}: {name}");
+                GD.Print("PASS "+name);assertions++;
+            }
+            void Click(float x,float y){
+                using var press=new InputEventMouseButton{ButtonIndex=MouseButton.Left,Position=new Vector2(x,y)*hud.U,Pressed=true};
+                InputCommand(press);
+            }
+            var w=hud.Size.X/hud.U;var h=hud.Size.Y/hud.U;
+            if(frame==1){Switch(2);return;}
+            if(frame==3){
+                Verify(FleetAction&&air.Jets.Length==4&&air.Pads.Length==2,"aircraft and launchers");
+                foreach(int id in new[]{20,21,22,23,24,25})Verify(parts[id].Node.GetAabb().Size.Length()>3,parts[id].Name+" mesh");
+                var r=parts[21].Node.GetAabb().Size;
+                var f=parts[22].Node.GetAabb().Size;
+                Verify(Abs(r.X-18.9f)<.1f&&Abs(r.Z-13.6f)<.2f,"Raptor footprint");
+                Verify(Abs(f.X-21.9f)<.1f&&Abs(f.Z-14.7f)<.2f,"Flanker footprint");
+                Verify(!Navigable(Local(deckOrigin)),"blocked carrier berth");
+                Verify(ripples.Count>=6,"ship disturbances");
+                Click(w-358,h-32);Verify(panel,"graphics button");
+                for(int i=0;i<settings.Length;i++){
+                    bool initial=settings[i];
+                    Click(w/2,h/2-200+i*44);Verify(settings[i]!=initial,labels[i]+" toggle");
+                    Click(w/2,h/2-200+i*44);Verify(settings[i]==initial,labels[i]+" restore");
+                }
+                Click(w/2-124,h/2+254);Verify(economy&&!colorPass.Visible&&!depthPass.Visible,"economy preset");
+            }
+            if(frame==6){
+                Verify(mirror.RenderTargetUpdateMode==SubViewport.UpdateMode.Disabled,"mirror render suspended");
+                Click(w/2+124,h/2+254);Hotkey(Key.G);
+                Verify(!panel&&!economy&&colorPass.Visible&&depthPass.Visible,"full preset and close");
+                Click(53,h-28);Verify(tracking==1,"carrier button");
+                Click(202,h-28);Verify(tracking==2,"follow button");
+                Hotkey(Key.J);Verify(air.Lead==1,"change wingman");
+                Click(323,h-28);Verify(tracking==1&&air.Time==0,"restart launch");
+            }
+            if(frame==9){
+                Verify(mirror.RenderTargetUpdateMode==SubViewport.UpdateMode.Always,"mirror resumed");
+                AirClick(Chart(Deck(-85,0)));Verify(inspect&&Id==20,"inspect carrier");
+                Hotkey(Key.Right);Verify(Id==21,"inspect F-22");
+                Hotkey(Key.Right);Verify(Id==22,"inspect Su-30");
+                Hotkey(Key.Right);Verify(Id==25,"inspect SAM");
+                Hotkey(Key.Escape);Verify(!inspect&&selected==-1,"exit flight viewer");
+                Hotkey(Key.Home);Verify(tracking==0&&zoom==1,"return to city");
+                Hotkey(Key.Space);savedClock=air.Time;
+            }
+            if(frame==12){
+                Verify(air.Time==savedClock,"paused flight");
+                Hotkey(Key.Space);
+                float vmax=0,alt=0,closest=9999;
+                var prev=Flight(0,false);
+                for(int i=1;i<=2400;i++){
+                    float t=i/60f;
+                    var j=Flight(t,false);
+                    if(!j.IsFinite())throw new InvalidOperationException("Invalid aircraft transform");
+                    vmax=Max(vmax,j.Origin.DistanceTo(prev.Origin)*60);
+                    alt=Max(alt,j.Origin.Y);
+                    closest=Min(closest,j.Origin.DistanceTo(Route(t+20)));
+                    prev=j;
+                }
+                GD.Print($"Peak velocity {vmax}    wing separation {closest}    altitude {alt}");
+                Verify(vmax<310&&alt>170&&closest>63,"continuous patrol and altitude");
+                Verify(Route(0).IsEqualApprox(Route(40))&&Route(0).DistanceTo(Deck(66,-5,43.6f))<.01f,"catapult return");
+                Verify(Route(3.45f).DistanceTo(Deck(220,-5,44))<.03f,"bow rotation");
+                Verify(Route(Touchdown).DistanceTo(Deck(-139,2,43.6f))<.05f,"touchdown on cable");
+                air.Time=2;
+            }
+            if(frame==14){
+                Verify(air.Jets[0].Heat>.8f&&air.Jets[0].GearDown==1,"afterburner and extended gear");
+                air.Time=7;
+            }
+            if(frame==16){
+                Verify(air.Jets[0].GearDown==0&&air.Projectiles.Node.Multimesh.VisibleInstanceCount>0,"air intercept and gear retraction");
+                air.Time=11.84f;
+            }
+            if(frame==18){
+                Verify(air.Projectiles.Node.Multimesh.VisibleInstanceCount>=2&&air.Light.Node.Multimesh.VisibleInstanceCount>25,"SAM, flares and ground attack");
+                air.Time=13.03f;
+            }
+            if(frame==20){
+                Verify(air.Cloud.Node.Multimesh.VisibleInstanceCount>=10&&air.Pads[0].Basis.Y.Length()<1,"ground impact");
+                air.Time=35.62f;
+            }
+            if(frame==22){
+                Verify(air.Jets[0].GearDown==1&&air.Jets[0].Heat==0,"arrested landing");
+                Switch(1);Verify(!FleetAction&&air==null&&ripples.Count==0,"remove flight scene and wakes");
+                Switch(2);Verify(FleetAction&&air.Time==0,"rebuild air wing");
+                GD.Print($"ALL {assertions} FLIGHT CHECKS PASSED");app.FinishGame();
+            }
+        }
         float savedClock;
         void Checks(){
             void Test(bool pass,string description){

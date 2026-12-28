@@ -1,4 +1,14 @@
-# Farwater · The Trading Ports
+# Farwater · Carrier operations
+
+Run **build/sortie/Farwater.exe** or extract **build/Farwater-Carrier-Windows-x64.zip**. Port Azure opens by default. Press **G** to adjust graphics. Press **K** to restart the launch and **J** to follow a fighter. Press **B** for a view of the flight deck. Click the carrier, a SAM site or a jet to inspect the model. **Home** restores the wide view.
+
+![Port Azure aircraft carrier](docs/sortie/deck.png)
+
+[Flight video](docs/sortie/flight.mp4) · [19 in-game views](docs/sortie/gallery.html) · [Controls](docs/sortie/play.md) · [Performance](docs/sortie/results.md) · [Model sources and techniques](docs/sortie/production.md)
+
+The current scene uses `Cities.tscn`. The three city shortcuts are `--medieval`, `--bellhaven` and `--modern` after the Godot argument separator. The editable flight models are in `build/Meridian-Deck.blend`. The earlier Trading Ports and North Quay builds are preserved.
+
+## Earlier release · The Trading Ports
 
 Run **build/cities/Farwater.exe** or extract **build/Farwater-Trading-Ports-Windows-x64.zip**. Use **1** for medieval Saffron Bay, **2** for Enlightenment Bellhaven and **3** for modern Port Azure. Hold **Alt** to name civic sites. Press **C** to see the City Center, **F** for the flagship or **I** to orbit a selected model. **H** opens the controls.
 
@@ -16,8 +26,8 @@ Use Godot 4.7.2 .NET with the .NET 8 SDK and matching export templates. The prep
 dotnet build Farwater.csproj
 godot --headless --editor --path . --import
 godot --path .
-New-Item -ItemType Directory -Force build/cities
-godot --headless --path . --export-release "Windows Desktop" build/cities/Farwater.exe
+New-Item -ItemType Directory -Force build/sortie
+godot --headless --path . --export-release "Windows Desktop" build/sortie/Farwater.exe
 ```
 
 # Farwater · North Quay

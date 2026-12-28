@@ -62,6 +62,10 @@ internal partial class Battle
             }
             internal bool Press(Vector2 pos){
                 var p=pos/U;var g=Game;
+                if(p.Y>H-55&&p.X>W-421&&p.X<=W-283){g.Hotkey(Key.G);return true;}
+                if(g.FleetAction&&p.Y>H-55&&p.X>=13&&p.X<403&&g.selected<0){
+                    g.FlightKey(p.X<143?Key.B:p.X<273?Key.J:Key.K);return true;
+                }
                 if(p.Y<62&&p.X<W*.5f+227&&p.X>=W*.5f-222){
                     g.Switch(Math.Clamp((int)((p.X-W*.5f+222)/148),0,2));return true;
                 }
@@ -80,6 +84,7 @@ internal partial class Battle
                 var g=Game;
                 if(g==null||g.hidden)return;
                 DrawSetTransform(Vector2.Zero,0,Vector2.One*U);
+                if(g.panel){DrawPanel();return;}
                 if(g.inspect){
                     Text(places[g.age].ToUpperInvariant()+"     /     MODEL VIEW",33,41,14,brass);
                     Text(g.SelectedName,32,82,28,paper,true);
@@ -115,6 +120,19 @@ internal partial class Battle
                     Text(((int)g.port.Bank[i]).ToString(),x+17,48,16,paper);
                 }
                 FrameBox(W-283,H-55,143,41);
+                FrameBox(W-419,H-55,132,41);
+                Text("G    Graphics",W-418,H-29,14,brass,false,130);
+                if(g.FleetAction&&g.selected<0){
+                    for(int i=0;i<3;i++){
+                        float x=13+130*i;
+                        FrameBox(x,H-55,126,41,g.tracking==i+1);
+                        Text(i==0?"B    Carrier":i==1?"J    Follow jet":"K    Relaunch",x,H-29,14,paper,false,126);
+                    }
+                    if(g.tracking!=0){
+                        FrameBox(13,H-96,386,37);
+                        Text(g.FlightStatus,26,H-72,14,jade);
+                    }
+                }
                 Text("N    Launch ship",W-282,H-29,14,paper,false,141);
                 FrameBox(W-136,H-55,123,41);
                 Text("H    Controls",W-135,H-29,14,brass,false,121);
@@ -167,10 +185,11 @@ internal partial class Battle
                         "I or double-click opens the model viewer. Esc returns to the city.",
                         "C  City Center       F  Flagship       Home  Overview       R  Reset this port",
                         "Wheel  Zoom        WASD or middle drag  Pan        Space  Pause",
-                        "F2  Hide controls        F11  Fullscreen        P  Frame rate        E  Economy",
+                        "G  Graphics       E  Economy      F2  Hide UI      F11  Fullscreen      P  FPS",
+                        "Modern      B  Carrier       J  Follow aircraft       K  Restart flight",
                     "Hold Alt  Building names        M  Sound        Alt+F4  Exit"];
                     for(int i=0;i<lines.Length;i++)Text(lines[i],x+32,y+95+i*29,14,i<5?paper:jade);
-                    Text("H or click to return",x,y+411,14,brass,false,578);
+                    Text("H or click to return",x,y+417,14,brass,false,578);
                 }
             }
         }

@@ -35,6 +35,7 @@ internal partial class Battle
         class Ship{
             public int Type;
             public float Course;
+            public float NextWave;
             public Vector2 Pos,Target;
             public MeshInstance3D Model,Tail;
             public bool Manual,Hold;
@@ -62,7 +63,9 @@ internal partial class Battle
         float noteTime,realTime;
         string note="";
         Vector2 screen=>app.screen;
-        float Scale=>Max(screen.X/1344,screen.Y/756)*zoom;
+        bool FleetAction=>age==2&&On(Option.Sorties);
+        Vector2 MapCenter=>FleetAction?new(780,438.75f):center;
+        float Scale=>Max(screen.X/(MapCenter.X*2),screen.Y/(MapCenter.Y*2))*zoom;
         Vector2 ToScreen(Vector2 p)=>screen*.5f+(p-focus)*Scale;
         Vector2 ToMap(Vector2 p)=>focus+(p-screen*.5f)/Scale;
         Ship SelectedShip=>selected>=100?port.Fleet[selected-100]:null;
@@ -97,14 +100,14 @@ internal partial class Battle
             studyRotor=new MeshInstance3D{Layers=2};
             app.AddChild(sample);app.AddChild(shade);app.AddChild(studyRotor);
             InitLife();
-            Switch(args.Contains("--modern")?2:args.Contains("--bellhaven")?1:0);
+            SetupLens();
+            Switch(args.Contains("--modern")?2:args.Contains("--bellhaven")?1:automated||args.Contains("--medieval")?0:2);
             var layer=new CanvasLayer{Layer=2};
             app.AddChild(layer);
             hud=new TideHud{Game=this,MouseFilter=Control.MouseFilterEnum.Ignore};
             layer.AddChild(hud);hud.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
-            economy=args.Contains("--economy");Quality();
+            Lens();
         }
-        void Quality()=>app.GetViewport().Msaa3D=economy?Viewport.Msaa.Disabled:Viewport.Msaa.Msaa2X;
         MeshInstance3D Put(Mesh mesh,string name){
             var node=new MeshInstance3D{Name=name,Mesh=mesh,CastShadow=GeometryInstance3D.ShadowCastingSetting.Off};
             district.AddChild(node);return node;
@@ -113,6 +116,8 @@ internal partial class Battle
             if(i==age&&!reset)return;
             if(age>=0){
                 foreach(var ship in port.Fleet)ship.Model=ship.Tail=null;
+                ripples.Clear();
+                air=null;
                 parts.Clear();district.QueueFree();
                 sample.Mesh=shade.Mesh=studyRotor.Mesh=null;
             }
@@ -142,6 +147,7 @@ internal partial class Battle
                 int id=reader.ReadInt32();
                 var mesh=ReadShell(reader,reader.ReadInt32(),id<100?stone:running,ref triangles);
                 var node=Put(mesh,name);
+                if(id is 6 or 7 or 8 or 9 or 12 or 14 or 16 or 0 or 11)node.Layers=5;
                 if(id is >=100 and <103)node.Visible=false;
                 parts.Add(id,new(name,node));
             }
@@ -157,15 +163,17 @@ internal partial class Battle
                 port.Fleet.Add(new(){Type=2,Pos=new(365,480),Course=-2.63f,Target=new(213,508)});
             }
             foreach(var ship in port.Fleet)Launch(ship);
+            if(age==2)InitAir();
             ResetView();DrawScene();
             GD.Print($"{places[age]}  {parts.Count} groups  {triangles} triangles  {port.Fleet.Count} ships");
         }
         void ResetView(){
-            inspect=help=pan=false;noteTime=0;focus=center;zoom=goal=1;selected=-1;
+            inspect=help=pan=false;noteTime=0;focus=MapCenter;zoom=goal=1;selected=-1;tracking=0;
             eye.CullMask=1;
         }
         void Launch(Ship ship){
             ship.Model=Put(parts[100+ship.Type].Node.Mesh,"Vessel");
+            ship.Model.Layers=5;
             var wake=Card(foam,true);
             float length=ship.Type switch{0=>162,1=>126,_=>84};
             wake.Size=new(length*2.61f,length*.88f);
@@ -174,7 +182,7 @@ internal partial class Battle
         void Notice(string msg){note=msg;noteTime=2.25f;}
         float Rate(int i)=>port.Tier[i]*(i==0?1.5f:.63f);
         void Improve(){
-            if(selected<0||selected>=100)return;
+            if(selected<0||selected>=13)return;
             int tier=port.Tier[selected];
             if(tier>=3){Notice("Fully developed");return;}
             if(port.Bank[0]<110*tier||port.Bank[2]<35*tier){Notice("Need more crowns or knowledge");return;}
@@ -193,7 +201,12 @@ internal partial class Battle
         }
         bool Navigable(Vector2 dest){
             var p=Chart(District(dest));
+            if(FleetAction&&CarrierGap(dest)<91)return false;
             return dest.Y>Max(456,Shore(dest.X)+104)&&p.X>59&&p.Y>40&&p.X<1285&&p.Y<732;
+        }
+        static float CarrierGap(Vector2 local){
+            var p=deckBasis.Inverse()*(District(local)-deckOrigin);
+            return new Vector2(Max(0,Abs(p.X)-203),p.Z).Length()-67;
         }
         void Sail(Vector2 destination){
             if(SelectedShip==null)return;
@@ -240,6 +253,12 @@ internal partial class Battle
                     float minV=Max(452,Shore(ship.Pos.X)+83);
                     if(Abs(ship.Pos.X)<113)minV=Max(minV,442+Abs(front.Y)+Radius(ship));
                     if(ship.Pos.Y<minV)ship.Pos.Y=minV;
+                    if(FleetAction){
+                        // Reserve space for the nearest end of the hull while turning off the bow.
+                        var front2=Stations(ship)*2;
+                        float free=Min(CarrierGap(ship.Pos),Min(CarrierGap(ship.Pos-front2),CarrierGap(ship.Pos+front2)))-Radius(ship);
+                        if(free<0){ship.Pos.Y+=free*1.02f;corrected=true;}
+                    }
                 }
                 if(!corrected)break;
             }
@@ -276,6 +295,8 @@ internal partial class Battle
                 s.Pos=next;
             }
             SpaceFleet();
+            foreach(var s in port.Fleet)Spread(s);
+            if(FleetAction)AdvanceAir(dt);
         }
         void DrawScene(){
             var t=port.Clock;
@@ -291,8 +312,10 @@ internal partial class Battle
                 float roll=t*1.14f+s.Pos.X*.01f;
                 s.Model.Transform=Around(P(berth[s.Type]),rotation*new Basis(Vector3.Right,Sin(roll)*.038f)*Yaw(-keel[s.Type]),pos+Vector3.Up*(.52f*Cos(roll)));
                 s.Tail.Transform=new(rotation,pos+Vector3.Up*.24f);
-                s.Tail.MaterialOverride=s.Hold?stillWater:foam;
+                s.Tail.MaterialOverride=s.Hold||!On(Option.Ripples)?stillWater:foam;
             }
+            DrawWaves();
+            if(age==2)DrawAir();
             Camera();Animate();
         }
         void Camera(){
@@ -305,12 +328,13 @@ internal partial class Battle
                 return;
             }
             var half=screen/(Scale*2);
-            focus=focus.Clamp(half,2*center-half);
+            if(tracking==0)focus=focus.Clamp(half,2*MapCenter-half);
             eye.Size=half.Y*2;
             eye.Transform=new(ScreenPlane,P(focus)+ScreenPlane.Z*1950);
         }
         void Inspect(){
             inspect=!inspect;pan=false;help=false;
+            if(!inspect&&selected is >=20 and <100)selected=-1;
             eye.CullMask=inspect?2u:1u;
             if(inspect){
                 if(selected<0)selected=0;
@@ -319,7 +343,7 @@ internal partial class Battle
                 if(studyRotor.Visible)studyRotor.Mesh=parts[103].Node.Mesh;
                 var box=sample.GetAabb();var c=box.GetCenter();
                 if(Id==12&&age!=2)c=District(anchors[12],42);
-                span=Id==12&&age!=2?180:Max(104,box.Size.Y+box.Size.Z*.55f)*1.11f;
+                span=Id==12&&age!=2?180:Id is >=20 and <=25?Max(box.Size.X*.78f,box.Size.Z)*1.15f:Max(104,box.Size.Y+box.Size.Z*.55f)*1.11f;
                 stage.SetShaderParameter("center",new Vector2(c.X,c.Z));
                 stage.SetShaderParameter("radius",span);
                 yaw=0;pitch=.51f;
