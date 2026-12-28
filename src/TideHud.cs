@@ -62,6 +62,10 @@ internal partial class Battle
             }
             internal bool Press(Vector2 pos){
                 var p=pos/U;var g=Game;
+                if(g.FleetAction&&g.selected<0){
+                    if(p.Y>H-55&&p.X>=403&&p.X<526){g.ChartView();return true;}
+                    if(g.helm&&p.Y>H-105&&p.Y<=H-55&&p.X<402){if(p.X>300)g.StopCarrier();return true;}
+                }
                 if(p.Y>H-55&&p.X>W-421&&p.X<=W-283){g.Hotkey(Key.G);return true;}
                 if(g.FleetAction&&p.Y>H-55&&p.X>=13&&p.X<403&&g.selected<0){
                     g.FlightKey(p.X<143?Key.B:p.X<273?Key.J:Key.K);return true;
@@ -123,12 +127,15 @@ internal partial class Battle
                 FrameBox(W-419,H-55,132,41);
                 Text("G    Graphics",W-418,H-29,14,brass,false,130);
                 if(g.FleetAction&&g.selected<0){
+                    if(g.helm)Bridge();
+                    FrameBox(403,H-55,123,41,g.zoom<.61f);
+                    Text("O    Sea chart",403,H-29,14,brass,false,123);
                     for(int i=0;i<3;i++){
                         float x=13+130*i;
                         FrameBox(x,H-55,126,41,g.tracking==i+1);
                         Text(i==0?"B    Carrier":i==1?"J    Follow jet":"K    Relaunch",x,H-29,14,paper,false,126);
                     }
-                    if(g.tracking!=0){
+                    if(g.tracking!=0&&!g.helm){
                         FrameBox(13,H-96,386,37);
                         Text(g.FlightStatus,26,H-72,14,jade);
                     }
@@ -186,9 +193,10 @@ internal partial class Battle
                         "C  City Center       F  Flagship       Home  Overview       R  Reset this port",
                         "Wheel  Zoom        WASD or middle drag  Pan        Space  Pause",
                         "G  Graphics       E  Economy      F2  Hide UI      F11  Fullscreen      P  FPS",
-                        "Modern      B  Carrier       J  Follow aircraft       K  Restart flight",
+                        "B  Carrier     O  Sea chart     X  Stop     J  Follow jet     K  Restart flight",
+                        "Click carrier, then right-click deep water. Double-click to inspect.",
                     "Hold Alt  Building names        M  Sound        Alt+F4  Exit"];
-                    for(int i=0;i<lines.Length;i++)Text(lines[i],x+32,y+95+i*29,14,i<5?paper:jade);
+                    for(int i=0;i<lines.Length;i++)Text(lines[i],x+32,y+91+i*27,14,i<5?paper:jade);
                     Text("H or click to return",x,y+417,14,brass,false,578);
                 }
             }

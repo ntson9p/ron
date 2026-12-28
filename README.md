@@ -1,4 +1,14 @@
-# Farwater · Carrier operations
+# Farwater · Open Horizon
+
+Run **build/horizon/Farwater.exe** or extract **build/Farwater-Horizon-Windows-x64.zip**. Press **O** for the full sea chart. Right-click deep water inside the pale blue outline to move CV 72. **B** tracks the deck, **X** stops the ship and **J** follows a fighter. Double-click the carrier to inspect its model. **G** controls clouds and their shadows independently.
+
+![Meridian underway](docs/horizon/wake.png)
+
+[Go-around and return video](docs/horizon/sea.mp4) · [Gallery](docs/horizon/gallery.html) · [Controls](docs/horizon/play.md) · [Development and performance notes](docs/horizon/results.md)
+
+The modern map now supports free panning and wider zoom. New navigation and flight code is in `src/TideBridge.cs` and `src/TideRecovery.cs`. See `tools/weather.py` and `src/TideSky.cs` for the procedural cloud data and runtime. The weather data is included, so rebuilding the game requires no Python packages.
+
+## Earlier release · Carrier operations
 
 Run **build/sortie/Farwater.exe** or extract **build/Farwater-Carrier-Windows-x64.zip**. Port Azure opens by default. Press **G** to adjust graphics. Press **K** to restart the launch and **J** to follow a fighter. Press **B** for a view of the flight deck. Click the carrier, a SAM site or a jet to inspect the model. **Home** restores the wide view.
 
@@ -26,8 +36,8 @@ Use Godot 4.7.2 .NET with the .NET 8 SDK and matching export templates. The prep
 dotnet build Farwater.csproj
 godot --headless --editor --path . --import
 godot --path .
-New-Item -ItemType Directory -Force build/sortie
-godot --headless --path . --export-release "Windows Desktop" build/sortie/Farwater.exe
+New-Item -ItemType Directory -Force build/horizon
+godot --headless --path . --export-release "Windows Desktop" build/horizon/Farwater.exe
 ```
 
 # Farwater · North Quay

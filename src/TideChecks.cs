@@ -18,7 +18,7 @@ internal partial class Battle
         readonly List<double> timings=new();
         void InitRun(string[] options){
             args=options;
-            automated=args.Any(x=>x is "--catalog" or "--check" or "--tour" or "--benchmark" or "--sortie" or "--flight-film" or "--flight-check");
+            automated=args.Any(x=>x is "--catalog" or "--check" or "--tour" or "--benchmark" or "--sortie" or "--flight-film" or "--flight-check" or "--bridge-check" or "--passage" or "--sea-film");
             if(!automated)return;
             output=args.FirstOrDefault(x=>x.StartsWith("--out="))?[6..]??ProjectSettings.GlobalizePath("user://cities");
             System.IO.Directory.CreateDirectory(output);
@@ -34,14 +34,17 @@ internal partial class Battle
         void Run(ref float dt){
             frame++;
             dt=1/30f;
+            if(args.Contains("--bridge-check")){BridgeTest();return;}
+            if(args.Contains("--passage")||args.Contains("--sea-film")){Passage(args.Contains("--sea-film"));return;}
             if(args.Contains("--sortie")){AirGallery();return;}
             if(args.Contains("--flight-film")){AirFilm();return;}
             if(args.Contains("--flight-check")){AirTest();return;}
             if(args.Contains("--benchmark")){
+                if(args.Contains("--sailing")&&frame==1){Switch(2);air.Time=34.35f;OrderCarrier(new(2474,1198));}
                 var now=Time.GetTicksUsec();
                 if(frame>60)timings.Add((now-previous)/1000d);
                 previous=now;
-                if(frame==230)FocusOn(0);
+                if(frame==230){if(args.Contains("--sailing"))FlightKey(Key.B);else FocusOn(0);}
                 if(frame==360)ResetView();
                 if(frame==510){
                     var frames=timings.Order().ToArray();
@@ -108,8 +111,8 @@ internal partial class Battle
                 if(index==10){hidden=false;Hotkey(Key.G);}
                 if(index>=11&&index<=14){selected=index switch{11=>21,12=>22,13=>20,_=>25};Inspect();yaw=-.59f;pitch=.61f;}
                 if(index==15||index==16){FocusOn(100);zoom=goal=2.27f;}
-                if(index==16)Change(10);
-            }else Change(11);
+                if(index==16)Change(EcoPreset);
+            }else Change(FullPreset);
         }
         void AirFilm(){
             if(frame>1200){app.FinishGame();return;}
@@ -154,14 +157,14 @@ internal partial class Battle
                 Click(w-358,h-32);Verify(panel,"graphics button");
                 for(int i=0;i<settings.Length;i++){
                     bool initial=settings[i];
-                    Click(w/2,h/2-200+i*44);Verify(settings[i]!=initial,labels[i]+" toggle");
-                    Click(w/2,h/2-200+i*44);Verify(settings[i]==initial,labels[i]+" restore");
+                    Click(w/2,h/2-244+i*44);Verify(settings[i]!=initial,labels[i]+" toggle");
+                    Click(w/2,h/2-244+i*44);Verify(settings[i]==initial,labels[i]+" restore");
                 }
-                Click(w/2-124,h/2+254);Verify(economy&&!colorPass.Visible&&!depthPass.Visible,"economy preset");
+                Click(w/2-124,h/2+298);Verify(economy&&!colorPass.Visible&&!depthPass.Visible,"economy preset");
             }
             if(frame==6){
                 Verify(mirror.RenderTargetUpdateMode==SubViewport.UpdateMode.Disabled,"mirror render suspended");
-                Click(w/2+124,h/2+254);Hotkey(Key.G);
+                Click(w/2+124,h/2+298);Hotkey(Key.G);
                 Verify(!panel&&!economy&&colorPass.Visible&&depthPass.Visible,"full preset and close");
                 Click(53,h-28);Verify(tracking==1,"carrier button");
                 Click(202,h-28);Verify(tracking==2,"follow button");
@@ -170,7 +173,7 @@ internal partial class Battle
             }
             if(frame==9){
                 Verify(mirror.RenderTargetUpdateMode==SubViewport.UpdateMode.Always,"mirror resumed");
-                AirClick(Chart(Deck(-85,0)));Verify(inspect&&Id==20,"inspect carrier");
+                AirClick(Chart(Deck(-85,0)),true);Verify(inspect&&Id==20,"inspect carrier");
                 Hotkey(Key.Right);Verify(Id==21,"inspect F-22");
                 Hotkey(Key.Right);Verify(Id==22,"inspect Su-30");
                 Hotkey(Key.Right);Verify(Id==25,"inspect SAM");

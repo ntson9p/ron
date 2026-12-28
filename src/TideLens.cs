@@ -10,10 +10,11 @@ internal partial class Battle
 {
     internal partial class Tide
     {
-        enum Option {Reflection, Ripples, Glints, Focus, Daylight, Glow, Edge, Evening, AntiAlias, Sorties}
-        static readonly string[] labels=["Water reflections","Ship ripples","Sun on waves","Depth of field","Daylight contrast","Highlight bloom","Vignette","Sunset lighting","2× anti-aliasing","Carrier battle"];
-        static readonly string[] info=["Ships and the shoreline","Expanding wakes","Moving highlights","Focus at screen center","Shadows and color","Soft light spill","Darken frame edges","Warm late-day tones","Smooth geometry","Port Azure only"];
-        static readonly bool[] defaults=[true,true,true,true,true,true,true,false,true,true];
+        enum Option {Reflection, Ripples, Glints, Focus, Daylight, Glow, Edge, Evening, AntiAlias, Clouds, Shadows, Sorties}
+        const int EcoPreset=12,FullPreset=13;
+        static readonly string[] labels=["Water reflections","Ship ripples","Sun on waves","Depth of field","Daylight contrast","Highlight bloom","Vignette","Sunset lighting","2× anti-aliasing","Drifting clouds","Cloud shadows","Carrier battle"];
+        static readonly string[] info=["Ships and the shoreline","Expanding wakes","Moving highlights","Focus at screen center","Shadows and color","Soft light spill","Darken frame edges","Warm late-day tones","Smooth geometry","Wind and sunlit mist","Shade land, roofs and sea","Port Azure only"];
+        static readonly bool[] defaults=[true,true,true,true,true,true,true,false,true,true,true,true];
         readonly bool[] settings=(bool[])defaults.Clone();
         bool On(Option opt)=>settings[(int)opt];
         bool panel;
@@ -35,10 +36,11 @@ internal partial class Battle
                 RenderTargetUpdateMode=SubViewport.UpdateMode.Disabled,HandleInputLocally=false};
             app.AddChild(mirror);
             var b=new Basis(Vector3.Right,Tilt);
-            var lens=new Camera3D{Projection=Camera3D.ProjectionType.Orthogonal,Near=1,Far=5400,Size=936,CullMask=4,Current=true,
+            mirrorCamera=new Camera3D{Projection=Camera3D.ProjectionType.Orthogonal,Near=1,Far=7400,Size=936,CullMask=4,Current=true,
                 Transform=new(b,P(new(832,468))+b.Z*2050)};
-            mirror.AddChild(lens);
+            mirror.AddChild(mirrorCamera);
             sea.SetShaderParameter("mirror",mirror.GetTexture());
+            InitWeather();
             rings=new(app,Card(Mat("tide/ripple"),true),140,"Ripple trails");
             depthMat=Mat("tide/optics");depthMat.RenderPriority=-127;
             var quad=Card(depthMat);quad.Size=new(2,2);
@@ -55,7 +57,7 @@ internal partial class Battle
             for(int i=0;i<(int)Option.Sorties;i++)settings[i]=full?defaults[i]:i==(int)Option.Ripples;
         }
         void Change(int index){
-            if(index==10||index==11)Preset(index==11);
+            if(index==EcoPreset||index==FullPreset)Preset(index==FullPreset);
             else settings[index]=!settings[index];
             if(!automated){
                 var config=new ConfigFile();
@@ -80,6 +82,7 @@ internal partial class Battle
             finishMat.SetShaderParameter("sunset",On(Option.Evening));
             colorPass.Visible=On(Option.Daylight)||On(Option.Glow)||On(Option.Edge)||On(Option.Evening);
         }
+        Camera3D mirrorCamera;
         void Lens(){
             if(On(Option.Focus)){
                 float plane=1950;
@@ -92,6 +95,13 @@ internal partial class Battle
             }
             // A half-resolution view below the water plane shares mesh instances with the main camera.
             mirror.RenderTargetUpdateMode=!inspect&&On(Option.Reflection)?SubViewport.UpdateMode.Always:SubViewport.UpdateMode.Disabled;
+            if(!inspect&&On(Option.Reflection)){
+                float height=Max(536,eye.Size*1.18f);
+                Vector2 area=new(height*16/9,height);
+                mirrorCamera.Size=height;
+                mirrorCamera.Position=P(focus)+mirrorCamera.Basis.Z*3100;
+                sea.SetShaderParameter("mirror_rect",new Vector4(focus.X-area.X/2,focus.Y-area.Y/2,area.X,area.Y));
+            }
         }
         void Spread(Ship s){
             if(!On(Option.Ripples)||s.Hold||port.Clock<s.NextWave)return;
@@ -113,21 +123,21 @@ internal partial class Battle
         internal partial class TideHud
         {
             internal void ClickPanel(Vector2 pos){
-                var p=pos/U-new Vector2(W/2-248,H/2-298);
-                if(p.X<0||p.X>496||p.Y<0||p.Y>596||p.Y<62&&p.X>429){Game.panel=false;return;}
-                if(p.Y>=76&&p.Y<516){
+                var p=pos/U-new Vector2(W/2-248,H/2-342);
+                if(p.X<0||p.X>496||p.Y<0||p.Y>684||p.Y<62&&p.X>429){Game.panel=false;return;}
+                if(p.Y>=76&&p.Y<604){
                     int i=(int)(p.Y-76)/44;
                     Game.Change(i);
-                }else if(p.Y>532&&p.Y<578)Game.Change(p.X<248?10:11);
+                }else if(p.Y>620&&p.Y<666)Game.Change(p.X<248?EcoPreset:FullPreset);
             }
             void DrawPanel(){
                 DrawRect(new(0,0,W,H),C("040d166d"));
-                float x=W/2-248,y=H/2-298;
-                FrameBox(x,y,496,596);
+                float x=W/2-248,y=H/2-342;
+                FrameBox(x,y,496,684);
                 Text("Graphics & flight",x+24,y+40,24,paper,true);
                 Text("G   /   Esc",x+406,y+37,14,brass);
                 Text("Applies immediately     ·     Saved on this PC",x+25,y+62,13,jade);
-                for(int i=0;i<10;i++){
+                for(int i=0;i<labels.Length;i++){
                     float v=y+76+44*i;
                     bool on=Game.settings[i];
                     if(new Rect2(x,v,496,44).HasPoint(Game.mouse/U))DrawRect(new(x+9,v,478,44),C("305157"));
@@ -137,6 +147,7 @@ internal partial class Battle
                     DrawRect(new(x+402,v+9,67,27),on?C("31766d"):C("293c41"));
                     Text(on?"ON":"OFF",x+402,v+28,12,on?paper:faint,false,67);
                 }
+                y+=88;
                 FrameBox(x+19,y+533,223,44);
                 Text("Economy",x+19,y+561,15,paper,false,223);
                 FrameBox(x+252,y+533,223,44,true);

@@ -41,6 +41,7 @@ internal partial class Battle
             public bool Manual,Hold;
         }
         class City{
+            public readonly Navigation Bridge=new();
             public float Clock;
             public readonly int[] Tier=Enumerable.Repeat(1,13).ToArray();
             public readonly float[] Bank=[540,380,160];
@@ -88,7 +89,7 @@ internal partial class Battle
             foreach(var m in new[]{sea,stone,running}){
                 m.SetShaderParameter("atlas",atlas);m.SetShaderParameter("noise_tex",grain);
             }
-            var plane=Card(sea,true);plane.Size=new(8000,8000);
+            var plane=Card(sea,true);plane.Size=new(14400,14400);
             app.Put(plane,"Coastline",Transform3D.Identity);
             foam=Mat("tide/wake");foam.SetShaderParameter("noise_tex",grain);
             stillWater=Mat("tide/wake");stillWater.SetShaderParameter("noise_tex",grain);stillWater.SetShaderParameter("anchored",true);
@@ -168,7 +169,7 @@ internal partial class Battle
             GD.Print($"{places[age]}  {parts.Count} groups  {triangles} triangles  {port.Fleet.Count} ships");
         }
         void ResetView(){
-            inspect=help=pan=false;noteTime=0;focus=MapCenter;zoom=goal=1;selected=-1;tracking=0;
+            inspect=help=pan=helm=false;noteTime=0;focus=MapCenter;zoom=goal=1;selected=-1;tracking=0;
             eye.CullMask=1;
         }
         void Launch(Ship ship){
@@ -196,7 +197,7 @@ internal partial class Battle
             if(port.Fleet.Any(x=>x.Pos.DistanceTo(start)<78)){Notice("Slipway occupied");return;}
             port.Bank[1]-=140;port.Bank[0]-=130;
             var ship=new Ship{Type=port.Fleet.Count%3,Course=.92f,Pos=start,Target=new(46,679)};
-            port.Fleet.Add(ship);Launch(ship);selected=99+port.Fleet.Count;
+            port.Fleet.Add(ship);Launch(ship);selected=99+port.Fleet.Count;helm=false;tracking=0;
             Notice(SelectedName+" launched");
         }
         bool Navigable(Vector2 dest){
@@ -204,7 +205,7 @@ internal partial class Battle
             if(FleetAction&&CarrierGap(dest)<91)return false;
             return dest.Y>Max(456,Shore(dest.X)+104)&&p.X>59&&p.Y>40&&p.X<1285&&p.Y<732;
         }
-        static float CarrierGap(Vector2 local){
+        float CarrierGap(Vector2 local){
             var p=deckBasis.Inverse()*(District(local)-deckOrigin);
             return new Vector2(Max(0,Abs(p.X)-203),p.Z).Length()-67;
         }
@@ -255,9 +256,12 @@ internal partial class Battle
                     if(ship.Pos.Y<minV)ship.Pos.Y=minV;
                     if(FleetAction){
                         // Reserve space for the nearest end of the hull while turning off the bow.
-                        var front2=Stations(ship)*2;
-                        float free=Min(CarrierGap(ship.Pos),Min(CarrierGap(ship.Pos-front2),CarrierGap(ship.Pos+front2)))-Radius(ship);
-                        if(free<0){ship.Pos.Y+=free*1.02f;corrected=true;}
+                        float free=Min(CarrierGap(ship.Pos),Min(CarrierGap(ship.Pos-front),CarrierGap(ship.Pos+front)))-Radius(ship);
+                        if(free<0){
+                            var near=Local(deckOrigin)-ship.Pos;
+                            ship.Pos+=near.Normalized()*free*1.04f;
+                            corrected=true;
+                        }
                     }
                 }
                 if(!corrected)break;
@@ -265,6 +269,7 @@ internal partial class Battle
         }
         void Tick(float dt){
             port.Clock+=dt;
+            if(FleetAction)Steam(dt);
             for(int i=0;i<13;i++)port.Bank[yieldType[i]]+=Rate(i)*dt;
             for(int index=0;index<port.Fleet.Count;index++){
                 var s=port.Fleet[index];
@@ -316,7 +321,7 @@ internal partial class Battle
             }
             DrawWaves();
             if(age==2)DrawAir();
-            Camera();Animate();
+            Camera();Animate();Weather();
         }
         void Camera(){
             if(inspect){
@@ -328,7 +333,7 @@ internal partial class Battle
                 return;
             }
             var half=screen/(Scale*2);
-            if(tracking==0)focus=focus.Clamp(half,2*MapCenter-half);
+            if(tracking==0)focus=focus.Clamp(half,MapSize-half);
             eye.Size=half.Y*2;
             eye.Transform=new(ScreenPlane,P(focus)+ScreenPlane.Z*1950);
         }

@@ -11,12 +11,12 @@ internal partial class Battle
     internal partial class Tide
     {
         const float DeckHeight=38.6f, CycleTime=40, Touchdown=35.6f, DeckAngle=-.605f;
-        static readonly Vector3 deckOrigin=P(new(1175,759));
-        static readonly Basis deckBasis=Yaw(DeckAngle);
-        static Vector3 Deck(float x,float z,float y=DeckHeight)=>deckOrigin+deckBasis*new Vector3(x,y,z);
+        static readonly Vector3 HomePort=P(new(1175,759));
+        static readonly Basis HomeAxes=Yaw(DeckAngle);
+        static Vector3 OriginalDeck(float x,float z,float y=DeckHeight)=>HomePort+HomeAxes*new Vector3(x,y,z);
         static readonly Vector3[] posts=[P(new(171,109)),P(new(1156,277))];
         int tracking;
-        class Jet
+        partial class Jet
         {
             public MeshInstance3D Node,Gear,Shadow;
             public int Type;
@@ -27,17 +27,22 @@ internal partial class Battle
         class AirWing
         {
             public Node3D Root;
+            public Node3D Hull;
+            public MeshInstance3D Wash;
+            public ShaderMaterial Froth;
             public Jet[] Jets=new Jet[4];
             public MeshInstance3D[] Pads=new MeshInstance3D[2];
             public Batch Light,Cloud,Streak,Projectiles;
             public ShaderMaterial SeaShade,DeckShade;
             public float Time;
             public int Lead;
+            public float[] DamageAge=[99,99];
         }
         AirWing air;
         void InitAir(){
             air=new AirWing{Root=new Node3D{Name="Flight operations"}};
             district.AddChild(air.Root);
+            air.Hull=new Node3D{Name="Meridian"};air.Root.AddChild(air.Hull);
             var paint=Mat("tide/aero");
             var jetFinish=Mat("tide/aero");jetFinish.SetShaderParameter("fighter",true);
             var opponent=Mat("tide/aero");opponent.SetShaderParameter("adversary",true);
@@ -53,23 +58,26 @@ internal partial class Battle
                 var node=Put(mesh,name);node.Visible=false;
                 parts[id]=new(name,node);
             }
-            MeshInstance3D Model(int id,Transform3D pose,string title=null){
+            MeshInstance3D Model(int id,Transform3D pose,string title=null,bool aboard=false){
                 var m=new MeshInstance3D{Name=title??parts[id].Name,Mesh=parts[id].Node.Mesh,Layers=5,Transform=pose,
                     CastShadow=GeometryInstance3D.ShadowCastingSetting.Off};
-                air.Root.AddChild(m);
+                (aboard?air.Hull:air.Root).AddChild(m);
                 return m;
             }
             air.SeaShade=Mat("tide/flyshadow");air.DeckShade=Mat("tide/flyshadow");
             air.DeckShade.SetShaderParameter("floor_y",DeckHeight);
             void Shadow(int id,Transform3D pose,ShaderMaterial material){
-                var m=Model(id,pose,"Shadow");m.Layers=1;m.MaterialOverride=material;m.ExtraCullMargin=85;
+                var m=Model(id,pose,"Shadow",material==air.DeckShade);m.Layers=1;m.MaterialOverride=material;m.ExtraCullMargin=85;
             }
-            var carrier=new Transform3D(deckBasis,deckOrigin);
-            Model(20,carrier);
+            Model(20,Transform3D.Identity,aboard:true);
             var hull=Card(Mat("tide/hull"),true);
             hull.Size=new(534,157);
-            var contact=new MeshInstance3D{Name="Hull occlusion",Mesh=hull,Transform=new(deckBasis,Deck(-13,0,.31f))};
-            air.Root.AddChild(contact);
+            var contact=new MeshInstance3D{Name="Hull occlusion",Mesh=hull,Position=new(-13,.31f,0)};
+            air.Hull.AddChild(contact);
+            air.Froth=Mat("tide/wash");air.Froth.SetShaderParameter("noise_tex",grain);
+            var wake=Card(air.Froth,true);wake.Size=new(1070,540);
+            air.Wash=new MeshInstance3D{Name="Propeller wash",Mesh=wake,Position=new(0,.45f,0)};
+            air.Hull.AddChild(air.Wash);
             for(int i=0;i<2;i++){
                 var m=At(posts[i],i==0?.83f:2.56f);
                 air.Pads[i]=Model(25,m);Shadow(25,m,air.SeaShade);
@@ -83,8 +91,8 @@ internal partial class Battle
                 air.Jets[i]=new Jet{Node=m,Type=type,Enemy=i>1,Gear=Model(23+type,Transform3D.Identity),Shadow=sh};
             }
             for(int i=0;i<3;i++){
-                var pose=At(Deck(-151+i*41,43,DeckHeight+3.95f),DeckAngle-1.41f,1.56f);
-                Model(21+i%2,pose);Model(23+i%2,pose);Shadow(21+i%2,pose,air.DeckShade);
+                var pose=At(new(-151+i*41,DeckHeight+3.95f,43),-1.41f,1.56f);
+                Model(21+i%2,pose,aboard:true);Model(23+i%2,pose,aboard:true);Shadow(21+i%2,pose,air.DeckShade);
             }
             var sparks=Mat("tide/embers");sparks.RenderPriority=5;
             air.Light=new(air.Root,Card(sparks),380,"Jet wash and ignition");
@@ -102,13 +110,15 @@ internal partial class Battle
         }
         void RestartAir(){
             air.Time=0;air.Lead=0;air.Root.Visible=FleetAction;
+            Array.Fill(air.DamageAge,99);
+            ResetFlights();
         }
         void FlightKey(Key key){
             if(inspect)Inspect();
-            selected=-1;help=false;pan=false;
+            selected=-1;help=false;pan=false;helm=helm||key!=Key.J;
             if(key==Key.K){RestartAir();paused=false;tracking=1;}
             if(key==Key.J){
-                air.Lead=tracking==2?1-air.Lead:air.Time%CycleTime<20?0:1;
+                air.Lead=tracking==2?1-air.Lead:LeadJet();
                 tracking=2;
             }
             if(key==Key.B){
@@ -117,12 +127,18 @@ internal partial class Battle
             }
             zoom=goal=tracking==1?2.72f:3.5f;
         }
-        bool AirClick(Vector2 map){
+        bool AirClick(Vector2 map,bool inspectHull=false){
             int item=-1;
             foreach(var j in air.Jets)if(j.Node.Visible&&map.DistanceTo(Chart(j.Pose.Origin))<32)item=21+j.Type;
             foreach(var p in posts)if(map.DistanceTo(Chart(p)-new Vector2(0,13))<32)item=25;
             var local=deckBasis.Inverse()*(P(map,0)+Vector3.Back*(DeckHeight*Cos(Tilt)/S)-deckOrigin);
-            if(item<0&&Abs(local.X)<237&&Abs(local.Z)<66)item=20;
+            if(item<0&&Abs(local.X)<237&&Abs(local.Z)<66){
+                if(!inspectHull){
+                    helm=true;selected=-1;if(tracking==2)tracking=0;
+                    app.Chime(.83f);return true;
+                }
+                item=20;
+            }
             if(item<0)return false;
             selected=item;Inspect();return true;
         }
@@ -130,6 +146,7 @@ internal partial class Battle
             get{
                 if(tracking==1)return "CV 72    /    Meridian     ·     Click a model to inspect";
                 var j=air.Jets[air.Lead];float t=j.Time;
+                if(j.Special)return parts[21+j.Type].Name+"   /   "+PhaseName(j)+"   ·   J  Switch jet";
                 string phase=t switch{<1=>"On the catapult",<3.5f=>"Launch",<6=>"Climb",<30=>"Patrol",<35.6f=>"Final approach",<37.5f=>"Arrested landing",_=>"Taxi"};
                 return parts[21+j.Type].Name+"    /    "+phase+"     ·     J  Switch jet";
             }
@@ -140,7 +157,7 @@ internal partial class Battle
         static Keyframe Way(float t,float x,float ground,float alt,float vx,float vz,float vy)
             =>new(t,P(new(x,ground),alt),new(vx,vy,vz));
         static readonly Keyframe[] patrol=[
-            new(3.45f,Deck(220,-5,44),deckBasis*new Vector3(126,8,0)),
+            new(3.45f,OriginalDeck(220,-5,44),HomeAxes*new Vector3(126,8,0)),
             Way(4.92f,1540,574,105,54,-182,54),
             Way(6.83f,1395,427,174,-180,-73,12),
             Way(9.74f,837,447,196,-195,65,-16),
@@ -154,7 +171,7 @@ internal partial class Battle
             Way(30.35f,521,765,129,-141,81,6),
             Way(31.94f,460,901,105,73,167,-24),
             Way(33.35f,688,982,76,180,-65,-15),
-            new(Touchdown,Deck(-139,2,43.6f),deckBasis*new Vector3(151,-9,-20.8f))
+            new(Touchdown,OriginalDeck(-139,2,43.6f),HomeAxes*new Vector3(151,-9,-20.8f))
         ];
         static readonly Keyframe[] intercept=[
             Way(0,-280,560,196,165,-36,0),
@@ -184,15 +201,15 @@ internal partial class Battle
         static Vector3 Route(float t,bool enemy=false){
             t=Mathf.PosMod(t,CycleTime);
             if(enemy)return PathAt(intercept,t);
-            if(t<1)return Deck(66,-5,43.6f);
+            if(t<1)return OriginalDeck(66,-5,43.6f);
             if(t<3.45f){
                 float u=(t-1)/2.45f;
-                return Deck(66+154*u*u,-5,43.6f+.4f*Ease(.9f,1,u));
+                return OriginalDeck(66+154*u*u,-5,43.6f+.4f*Ease(.9f,1,u));
             }
             if(t<Touchdown)return PathAt(patrol,t);
             float v=Math.Clamp((t-Touchdown)/1.94f,0,1);
             float s=v*(2-v);
-            return Deck(-139+146.47f*s+58.53f*Ease(37.3f,40,t),
+            return OriginalDeck(-139+146.47f*s+58.53f*Ease(37.3f,40,t),
                 2-20.176f*s+13.176f*Ease(36.6f,40,t),43.6f-.53f*Sin(PI*Min(1,v*4)));
         }
         static Basis Align(Vector3 forward,float pitch=0,float roll=0){
@@ -213,7 +230,7 @@ internal partial class Battle
                 roll*=Ease(3.66f,4.74f,t)*(1-Ease(33.04f,35.31f,t));
                 if(t<3.45f||t>35.59f){
                     float yaw=t<3.45f?0:-.137f*(1-Ease(36.7f,37.69f,t))+.32f*Ease(36.7f,37.99f,t)*(1-Ease(38.63f,39.98f,t));
-                    v=deckBasis*Vector3.Right.Rotated(Vector3.Up,-yaw);
+                    v=HomeAxes*Vector3.Right.Rotated(Vector3.Up,-yaw);
                     if(t>35.59f)pitch-=.058f*(1-Ease(35.59f,36.12f,t));
                 }
             }
@@ -247,9 +264,9 @@ internal partial class Battle
             bool visible=!foe||t<8.16f||t>14&&t<30;
             j.Node.Visible=j.Shadow.Visible=visible;
             j.Gear.Visible=false;if(!visible)return;
-            var m=j.Pose=Flight(t,foe);
+            var m=j.Pose=JetPose(j,t,0);
             j.Node.Transform=m;
-            float gear=foe?0:1-Ease(3.77f,4.88f,t)+Ease(32.42f,33.84f,t);
+            float gear=GearAmount(j,t);
             j.GearDown=gear;
             if(gear>.031f){
                 j.Gear.Visible=true;
@@ -260,11 +277,13 @@ internal partial class Battle
             j.Shadow.MaterialOverride=Abs(deckPos.X)<235&&Abs(deckPos.Z)<52?air.DeckShade:air.SeaShade;
             float heat=foe?.45f:Ease(.27f,1,t)*(1-Ease(4.57f,6.37f,t))+.87f*Ease(11,13,t)*(1-Ease(16,18,t))
                 +.92f*Ease(21,22,t)*(1-Ease(25.6f,28,t));
+            if(j.Special)heat=Power(j);
             j.Heat=heat;
             bool su=j.Type==1;
             float x=su?-3.6f:-2;
             float tip=su?7.35f:6.8f;
             float strength=foe?.53f:Ease(2.83f,4,t)*(1-Ease(35,35.85f,t));
+            if(j.Special)strength=Ease(.0f,.55f,j.Age)*(j.Phase==Leg.Final?1-Ease(j.End-1,j.End,j.Age):.82f);
             float size=m.Basis.X.Length();
             var axis=m.Basis.X.Normalized();
             for(int s=-1;s<=1;s+=2){
@@ -281,22 +300,23 @@ internal partial class Battle
                 Halo(prev,5.6f,s<0?C("ff3323"):C("6af9d4"),.7f);
                 if(strength<.02f)continue;
                 for(int k=1;k<=14;k++){
-                    var back=Flight(t-k*.042f,foe)*new Vector3(x,.16f,tip*s);
+                    if(j.Special&&k*.042f>=j.Age)break;
+                    var back=JetPose(j,t,-k*.042f)*new Vector3(x,.16f,tip*s);
                     float u=k/15f;
                     Vapor(prev,back,1.4f+3.7f*u,strength*(1-u)*.8f);
                     prev=back;
                 }
             }
-            if(!foe&&t>1&&t<4){
+            if(!foe&&!j.Special&&t>1&&t<4){
                 float p=t-1;
                 for(int i=0;i<18;i++){
                     float u=p-i*.106f;
                     if(u<0||u>1.03)continue;
-                    var at=Route(1+i*.106f)+new Vector3(-13*u,11*u-3,6*Sin(13*i)*u);
+                    var at=Relocate(Route(1+i*.106f))+new Vector3(-13*u,11*u-3,6*Sin(13*i)*u);
                     Cloud(at,19+25*u,.58f+.37f*u,new Color(1.6f,1.6f,1.7f,.58f*(1-u)));
                 }
             }
-            if(!foe&&t>Touchdown&&t<37.37f){
+            if(!foe&&!j.Special&&t>Touchdown&&t<37.37f){
                 float u=(t-Touchdown)/1.77f;
                 Cloud(Deck(-139-20*u,3,40+12*u),15+50*u,.64f+.34f*u,new Color(1.67f,1.62f,1.58f,.7f*(1-u)));
                 var hook=m*new Vector3(-8.2f,-2.38f,0);
@@ -409,13 +429,20 @@ internal partial class Battle
         }
         void AdvanceAir(float dt){
             air.Time+=dt;
+            AdvanceFlights(dt);
+            for(int i=0;i<2;i++)air.DamageAge[i]+=dt;
+            for(int i=0;i<2;i++)if(!air.Jets[i].Special)FlightAudio(PhaseTime(air.Jets[i]),dt);
+        }
+        void FlightAudio(float phase,float dt){
             void Sound(float t,int sound,int volume,float pitch){
-                if(Mathf.PosMod(air.Time-t,20)<dt)app.PlaySound(sound,volume,pitch);
+                if(phase>=t&&phase-dt<t)app.PlaySound(sound,volume,pitch);
             }
+            if(phase>=12.91f&&phase-dt<12.91f)air.DamageAge[0]=0;
+            if(phase>=22.15f&&phase-dt<22.15f)air.DamageAge[1]=0;
             Sound(.44f,4,-9,.76f);Sound(2.12f,4,-8,1.07f);
             Sound(6.22f,4,-13,1.62f);Sound(8.16f,3,-9,.94f);
             Sound(10.21f,4,-15,1.55f);Sound(12.91f,3,-10,1.07f);
-            Sound(15.6f,2,-12,.72f);Sound(1.23f,2,-16,1.26f);
+            Sound(Touchdown,2,-12,.72f);Sound(21.48f,2,-16,1.26f);Sound(22.15f,3,-10,.93f);
             for(int i=0;i<7;i++){
                 Sound(6.46f+.119f*i,1,-17,1.18f);
                 Sound(18.54f+.114f*i,1,-19,.89f);
@@ -424,8 +451,15 @@ internal partial class Battle
         void DrawAir(){
             air.Root.Visible=FleetAction;
             if(!FleetAction)return;
+            PositionHull();
             for(int i=0;i<2;i++){
-                float t=(air.Time+20*i)%CycleTime;
+                var jet=air.Jets[i];
+                float t=PhaseTime(jet);
+                if(jet.Special){
+                    DrawAircraft(jet,t);
+                    DrawAircraft(air.Jets[3-i],jet.Phase==Leg.Climb?Mathf.PosMod(Rejoin+jet.Age-jet.End,40):32);
+                    continue;
+                }
                 DrawAircraft(air.Jets[i],t);DrawAircraft(air.Jets[3-i],t);
                 Missile(Attack.Air,t,6.22f,8.16f);
                 Missile(Attack.Sam,t,9.92f,12.03f,0);
@@ -438,7 +472,13 @@ internal partial class Battle
                 Cannon(t,18.62f,false);
             }
             for(int i=0;i<2;i++){
-                float elapsed=Mathf.PosMod(air.Time-(i==0?12.91f:22.15f),20);
+                float elapsed=air.DamageAge[i];
+                for(int k=0;k<2;k++){
+                    var pilot=air.Jets[k];
+                    if(pilot.Special)continue;
+                    float since=PhaseTime(pilot)-(i==0?12.91f:22.15f);
+                    if(since>0)elapsed=Min(elapsed,since);
+                }
                 // Burnt launchers sink into the plinth and reset ahead of the next pass.
                 var pad=air.Pads[i];
                 var pose=At(posts[i],i==0?.83f:2.56f);

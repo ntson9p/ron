@@ -33,7 +33,7 @@ internal partial class Battle
             return result;
         }
         void FocusOn(int id){
-            tracking=0;
+            tracking=0;helm=false;
             selected=id;
             focus=Chart(Location+Vector3.Up*(parts[Id].Node.GetAabb().Size.Y*.29f));
             zoom=goal=1.93f;
@@ -62,10 +62,12 @@ internal partial class Battle
             if(key==Key.F2){hidden=!hidden;return;}
             if(key is Key.Key1 or Key.Key2 or Key.Key3){Switch((int)key-(int)Key.Key1);return;}
             if(key==Key.Escape){
-                if(inspect)Inspect();else if(help)help=false;else if(hidden)hidden=false;else if(tracking!=0)ResetView();else selected=-1;
+                if(inspect)Inspect();else if(help)help=false;else if(hidden)hidden=false;else if(tracking!=0)ResetView();else{selected=-1;helm=false;}
                 return;
             }
-            if(key==Key.I){Inspect();return;}
+            if(key==Key.I){if(helm&&!inspect)selected=20;Inspect();return;}
+            if(FleetAction&&key==Key.O){ChartView();return;}
+            if(FleetAction&&key==Key.X&&!inspect){StopCarrier();return;}
             if(FleetAction&&key is Key.B or Key.J or Key.K){FlightKey(key);return;}
             if(inspect){
                 if(key==Key.Right||key==Key.Left)Cycle(key==Key.Left?-1:1);
@@ -78,7 +80,7 @@ internal partial class Battle
                 case Key.Space:paused=!paused;break;
                 case Key.P:stats=!stats;break;
                 case Key.R:Switch(age,true);paused=false;break;
-                case Key.E:Change(economy?11:10);Notice(economy?"Economy mode":"Full detail");break;
+                case Key.E:Change(economy?FullPreset:EcoPreset);Notice(economy?"Economy mode":"Full detail");break;
                 case Key.U:Improve();break;
                 case Key.N:Commission();break;
                 case Key.C:FocusOn(0);break;
@@ -109,16 +111,25 @@ internal partial class Battle
             if(b.ButtonIndex==MouseButton.Middle){pan=b.Pressed&&!inspect;return;}
             if(!b.Pressed)return;
             if(help){help=false;return;}
+            if(!inspect&&hud.RouteClick(mouse,b.ButtonIndex))return;
             if(b.ButtonIndex is MouseButton.WheelUp or MouseButton.WheelDown){
                 float step=b.ButtonIndex==MouseButton.WheelUp?1.153f:1/1.153f;
-                if(inspect)span=Mathf.Clamp(span/step,Id is 21 or 22?6:34,585);else goal=Mathf.Clamp(goal*step,1,tracking!=0?7:3.8f);
+                if(inspect)span=Mathf.Clamp(span/step,Id is 21 or 22?6:34,585);
+                else{
+                    goal=Mathf.Clamp(goal*step,MinZoom,tracking!=0?7:3.8f);
+                    if(goal<1&&tracking!=0)tracking=0;
+                }
                 return;
             }
             if(inspect)return;
-            if(b.ButtonIndex==MouseButton.Right){Sail(Local(P(ToMap(mouse))));return;}
+            if(b.ButtonIndex==MouseButton.Right){
+                if(helm&&FleetAction)OrderCarrier(ToMap(mouse));else Sail(Local(P(ToMap(mouse))));
+                return;
+            }
             if(b.ButtonIndex!=MouseButton.Left)return;
             if(!hidden&&hud.Press(mouse))return;
-            if(FleetAction&&AirClick(ToMap(mouse)))return;
+            if(FleetAction&&AirClick(ToMap(mouse),b.DoubleClick))return;
+            helm=false;tracking=0;
             selected=Pick(ToMap(mouse));
             if(selected>=0){
                 app.Chime(1.05f);

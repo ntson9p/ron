@@ -5,6 +5,7 @@ uniform sampler2D irradiance:filter_linear,repeat_disable;
 uniform sampler2D noise_tex:filter_linear_mipmap,repeat_enable;
 uniform float clock;
 uniform sampler2D mirror:filter_linear,repeat_disable;
+uniform vec4 mirror_rect;
 uniform bool reflect_sea;
 uniform bool sparkle;
 uniform int era;
@@ -71,20 +72,24 @@ void fragment(){
         vec2 a=world+vec2(-1.9,3.6)*clock;
         vec2 b=vec2(world.y,-world.x)+vec2(1.,3.2)*clock;
         float swell=noise_at(a*.046)-.5;
-        vec3 t=tile(vec2(0.,1.),a/397.+swell*.008);
-        vec3 r=tile(vec2(0.,1.),b/265.);
+        float current=noise_at(world*.0033+vec2(.1,-.11)*clock)-.5;
+        float trench=noise_at(world*.0018)-.5;
+        vec2 drift=vec2(current,trench)*.16+swell*.012;
+        vec3 t=tile(vec2(0.,1.),vec2(dot(a,vec2(.934,.357)),dot(a,vec2(-.357,.934)))/409.+drift);
+        vec3 r=tile(vec2(0.,1.),b/265.-drift*.61);
         float shallows=1.-smoothstep(15.,293.,depth+55.*broad+swell*31.);
         c=mix(vec3(.041,.256,.366),vec3(.081,.548,.538),shallows);
         c+=t*vec3(.54,.57,.57)+r*.24-vec3(.041,.132,.124);
         c+=.071*swell+.088*broad;
+        c+=vec3(.026,.12,.091)*current+vec3(.038,.151,.134)*trench;
         if(reflect_sea){
             // The second camera looks up through the water plane. Its vertical axis is reversed.
             float roll=noise_at(world*vec2(.043,.416)+vec2(.63,-.95)*clock)-.5;
-            vec2 coord=world*vec2(1./1664.,.556361/936.);
-            coord+=vec2(5.5*roll+2.7*swell,2.3*roll+1.48*swell)/vec2(1664.,936.);
+            vec2 coord=(world*vec2(1.,.556361)-mirror_rect.xy)/mirror_rect.zw;
+            coord+=vec2(5.5*roll+2.7*swell,2.3*roll+1.48*swell)/mirror_rect.zw;
             vec4 ref=texture(mirror,vec2(coord.x,1.-coord.y));
             vec3 glass=ref.rgb*vec3(.73,.79,.85)+vec3(.0,.067,.094);
-            c=mix(c,glass,ref.a*clamp(.68+roll*.39+swell*.22,.28,.9));
+            c=mix(c,glass,ref.a*clamp(.68+roll*.39+swell*.22,.28,.9)*step(0.,min(coord.x,coord.y))*step(max(coord.x,coord.y),1.));
         }
         if(sparkle){
             float glints=noise_at(world*vec2(.187,.78)+vec2(1.,-1.77)*clock);
