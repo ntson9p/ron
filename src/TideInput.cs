@@ -16,6 +16,10 @@ internal partial class Battle
             for(int i=0;i<port.Fleet.Count;i++){
                 var s=port.Fleet[i];
                 var p=Chart(District(s.Pos));
+                if(s.Type==0&&age==2){
+                    var deck=Yaw(s.Course).Inverse()*(P(map+new Vector2(0,11))-District(s.Pos));
+                    if(Abs(deck.X)<81&&Abs(deck.Z)<23)return 100+i;
+                }
                 float len=age==2?17:37;
                 if(s.Type==2)len*=.65f;
                 float d=((map-p+new Vector2(0,len*.79f))/new Vector2(80-16*s.Type,len+20)).Length();
@@ -67,6 +71,9 @@ internal partial class Battle
             }
             if(key==Key.I){if(helm&&!inspect)selected=20;Inspect();return;}
             if(FleetAction&&key==Key.O){ChartView();return;}
+            if(!inspect&&key==Key.X&&SelectedShip!=null){
+                SelectedShip.Target=SelectedShip.Pos;SelectedShip.Manual=SelectedShip.Hold=true;return;
+            }
             if(FleetAction&&key==Key.X&&!inspect){StopCarrier();return;}
             if(FleetAction&&key is Key.B or Key.J or Key.K){FlightKey(key);return;}
             if(inspect){
@@ -85,6 +92,15 @@ internal partial class Battle
                 case Key.N:Commission();break;
                 case Key.C:FocusOn(0);break;
                 case Key.F:FocusOn(100);break;
+                case Key.V:
+                    int start=selected>=100?selected-99:0;
+                    ResetView();
+                    for(int i=0;i<port.Fleet.Count;i++){
+                        int index=(start+i)%port.Fleet.Count;
+                        if(port.Fleet[index].Type==0){selected=100+index;break;}
+                    }
+                    break;
+                case Key.L:RestoreCity();break;
                 case Key.T:
                     if(SelectedShip!=null){SelectedShip.Manual=SelectedShip.Hold=false;SelectedShip.Target=lanes[(selected-100)%lanes.Length];}
                     break;
@@ -123,14 +139,16 @@ internal partial class Battle
             }
             if(inspect)return;
             if(b.ButtonIndex==MouseButton.Right){
-                if(helm&&FleetAction)OrderCarrier(ToMap(mouse));else Sail(Local(P(ToMap(mouse))));
+                if(helm&&FleetAction)OrderCarrier(ToMap(mouse));
+                else if(!TryFire(ToMap(mouse)))Sail(Local(P(ToMap(mouse))));
                 return;
             }
             if(b.ButtonIndex!=MouseButton.Left)return;
             if(!hidden&&hud.Press(mouse))return;
-            if(FleetAction&&AirClick(ToMap(mouse),b.DoubleClick))return;
+            var picked=Pick(ToMap(mouse));
+            if(picked<100&&FleetAction&&AirClick(ToMap(mouse),b.DoubleClick))return;
             helm=false;tracking=0;
-            selected=Pick(ToMap(mouse));
+            selected=picked;
             if(selected>=0){
                 app.Chime(1.05f);
                 if(b.DoubleClick)Inspect();

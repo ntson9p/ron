@@ -1,4 +1,14 @@
-# Farwater · Open Horizon
+# Farwater · Breakwater
+
+Run **build/breakwater/Farwater.exe** or extract **build/Farwater-Breakwater-Windows-x64.zip**. Select a ship with gold chevrons or press **V**. Right-click a roof or wall to fire. Right-click open water to move. **X** stops your vessel and **L** restores buildings.
+
+![A missile hits the Finance tower](docs/breakwater/impact.png)
+
+[Watch the three strikes](docs/breakwater/strike.mp4) · [Gallery](docs/breakwater/gallery.html) · [Controls](docs/breakwater/play.md) · [Performance and implementation](docs/breakwater/results.md)
+
+The main changes are in `src/TideSalvo.cs`, `src/TideFracture.cs` and `assets/tide/`. All baked data is included. To regenerate the lot boundaries after editing the city geometry, run `python tools/tide.py --parcels` against the same source as the baked city meshes. Run `python tools/billows.py` with NumPy and SciPy to rebuild the gas fields.
+
+## Earlier release · Open Horizon
 
 Run **build/horizon/Farwater.exe** or extract **build/Farwater-Horizon-Windows-x64.zip**. Press **O** for the full sea chart. Right-click deep water inside the pale blue outline to move CV 72. **B** tracks the deck, **X** stops the ship and **J** follows a fighter. Double-click the carrier to inspect its model. **G** controls clouds and their shadows independently.
 
@@ -36,8 +46,8 @@ Use Godot 4.7.2 .NET with the .NET 8 SDK and matching export templates. The prep
 dotnet build Farwater.csproj
 godot --headless --editor --path . --import
 godot --path .
-New-Item -ItemType Directory -Force build/horizon
-godot --headless --path . --export-release "Windows Desktop" build/horizon/Farwater.exe
+New-Item -ItemType Directory -Force build/breakwater
+godot --headless --path . --export-release "Windows Desktop" build/breakwater/Farwater.exe
 ```
 
 # Farwater · North Quay

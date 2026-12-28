@@ -78,6 +78,7 @@ internal partial class Battle
         void Animate(){
             var t=port.Clock;
             for(int i=0;i<anchors.Length;i++){
+                if(port.Damage.ContainsKey(i))continue;
                 var anchor=i==12&&age==2?new Vector2(0,-325):anchors[i];
                 float front=i switch{0=>78,1=>41,2=>58,3=>47,4=>43,5=>42,6=>44,7=>54,8=>34,9=>27,10=>58,11=>31,_=>30};
                 for(int j=1;j<port.Tier[i];j++){
@@ -105,7 +106,7 @@ internal partial class Battle
                 contacts.Add(new Transform3D(Yaw(-.19f)*Basis.FromScale(new(car?34:21,1,car?15:6.7f)),pos+new Vector3(-4,.16f,1)));
             }
             citizens.Flush();wheels.Flush();contacts.Flush();
-            for(int i=0;i<2;i++){
+            if(!port.Damage.ContainsKey(4))for(int i=0;i<2;i++){
                 var root=District(anchors[4]+new Vector2((i*2-1)*(age==2?31:29),age==2?-30:0),age==2?98:49);
                 for(int j=0;j<12;j++){
                     float b=(t*.23f+j/12f+i*.54f)%1;

@@ -39,6 +39,7 @@ internal partial class Battle
             public Vector2 Pos,Target;
             public MeshInstance3D Model,Tail;
             public bool Manual,Hold;
+            public float Reload;
         }
         class City{
             public readonly Navigation Bridge=new();
@@ -46,6 +47,8 @@ internal partial class Battle
             public readonly int[] Tier=Enumerable.Repeat(1,13).ToArray();
             public readonly float[] Bank=[540,380,160];
             public readonly List<Ship> Fleet=new();
+            public readonly Dictionary<int,Scar> Damage=new();
+            public readonly List<Round> Rounds=new();
         }
         readonly City[] cities=[new(),new(),new()];
         readonly Dictionary<int,Piece> parts=new();
@@ -101,8 +104,9 @@ internal partial class Battle
             studyRotor=new MeshInstance3D{Layers=2};
             app.AddChild(sample);app.AddChild(shade);app.AddChild(studyRotor);
             InitLife();
+            InitOrdnance();
             SetupLens();
-            Switch(args.Contains("--modern")?2:args.Contains("--bellhaven")?1:automated||args.Contains("--medieval")?0:2);
+            Switch(args.Contains("--check")?0:args.Contains("--modern")?2:args.Contains("--bellhaven")?1:automated||args.Contains("--medieval")?0:2);
             var layer=new CanvasLayer{Layer=2};
             app.AddChild(layer);
             hud=new TideHud{Game=this,MouseFilter=Control.MouseFilterEnum.Ignore};
@@ -119,6 +123,7 @@ internal partial class Battle
                 foreach(var ship in port.Fleet)ship.Model=ship.Tail=null;
                 ripples.Clear();
                 air=null;
+                sites.Clear();
                 parts.Clear();district.QueueFree();
                 sample.Mesh=shade.Mesh=studyRotor.Mesh=null;
             }
@@ -142,15 +147,23 @@ internal partial class Battle
             stone.SetShaderParameter("lightmap",light);running.SetShaderParameter("lightmap",light);
             sea.SetShaderParameter("irradiance",Layer());
             triangles=0;
+            var parcels=LoadParcels(i);
             int count=reader.ReadInt32();
             for(int j=0;j<count;j++){
                 string name=System.Text.Encoding.ASCII.GetString(reader.ReadBytes(40)).TrimEnd('\0');
                 int id=reader.ReadInt32();
-                var mesh=ReadShell(reader,reader.ReadInt32(),id<100?stone:running,ref triangles);
+                int faces=reader.ReadInt32();
+                if(id is 14 or 16){
+                    DivideBlock(reader,id,faces,parcels);
+                    continue;
+                }
+                var mesh=ReadShell(reader,faces,id<100?stone:running,ref triangles);
+                if(id==100&&age==2){name="Missile battleship";Refit(mesh);}
                 var node=Put(mesh,name);
                 if(id is 6 or 7 or 8 or 9 or 12 or 14 or 16 or 0 or 11)node.Layers=5;
                 if(id is >=100 and <103)node.Visible=false;
                 parts.Add(id,new(name,node));
+                if(id is >=0 and <13)Register(id,name,node);
             }
             PlantTrees(reader);
             if(port.Fleet.Count==0){
@@ -160,11 +173,12 @@ internal partial class Battle
                     port.Fleet.Add(new(){Type=j,Pos=origin,Course=keel[j],Target=j==2?new Vector2(588,512):origin+new Vector2(125,43)});
                 }
                 port.Fleet.Add(new(){Type=2,Pos=new(-262,506),Course=-.65f,Target=new(-86,512)});
-                port.Fleet.Add(new(){Type=1,Pos=new(304,844),Course=2.68f,Target=new(189,798)});
+                port.Fleet.Add(new(){Type=age==2?0:1,Pos=new(304,844),Course=2.68f,Target=new(189,798)});
                 port.Fleet.Add(new(){Type=2,Pos=new(365,480),Course=-2.63f,Target=new(213,508)});
             }
             foreach(var ship in port.Fleet)Launch(ship);
             if(age==2)InitAir();
+            RestoreDamage();
             ResetView();DrawScene();
             GD.Print($"{places[age]}  {parts.Count} groups  {triangles} triangles  {port.Fleet.Count} ships");
         }
@@ -181,9 +195,10 @@ internal partial class Battle
             ship.Tail=Put(wake,"Wake");
         }
         void Notice(string msg){note=msg;noteTime=2.25f;}
-        float Rate(int i)=>port.Tier[i]*(i==0?1.5f:.63f);
+        float Rate(int i)=>port.Damage.ContainsKey(i)?0:port.Tier[i]*(i==0?1.5f:.63f);
         void Improve(){
             if(selected<0||selected>=13)return;
+            if(port.Damage.ContainsKey(selected)){Notice("Building destroyed    /    L to restore city");return;}
             int tier=port.Tier[selected];
             if(tier>=3){Notice("Fully developed");return;}
             if(port.Bank[0]<110*tier||port.Bank[2]<35*tier){Notice("Need more crowns or knowledge");return;}
@@ -191,6 +206,7 @@ internal partial class Battle
             Notice($"{SelectedName}    /    Level {tier+1}");
         }
         void Commission(){
+            if(port.Damage.ContainsKey(7)){Notice("Shipyard destroyed    /    L to restore city");return;}
             if(port.Fleet.Count>=10){Notice("Harbor at capacity");return;}
             if(port.Bank[1]<140||port.Bank[0]<130){Notice("Need 140 supplies and 130 crowns");return;}
             Vector2 start=new(24,482);
@@ -270,6 +286,7 @@ internal partial class Battle
         void Tick(float dt){
             port.Clock+=dt;
             if(FleetAction)Steam(dt);
+            AdvanceRounds();
             for(int i=0;i<13;i++)port.Bank[yieldType[i]]+=Rate(i)*dt;
             for(int index=0;index<port.Fleet.Count;index++){
                 var s=port.Fleet[index];
@@ -277,7 +294,7 @@ internal partial class Battle
                 var d=s.Target-s.Pos;
                 if(d.Length()<(s.Manual?4:24)){
                     if(s.Manual){s.Hold=true;continue;}
-                    port.Bank[0]+=8*port.Tier[6];
+                    if(!port.Damage.ContainsKey(6))port.Bank[0]+=8*port.Tier[6];
                     int n=Array.FindIndex(lanes,p=>p.DistanceTo(s.Target)<1);
                     s.Target=lanes[n<0?firstLeg[index]:(n+1)%lanes.Length];
                     d=s.Target-s.Pos;
@@ -321,6 +338,7 @@ internal partial class Battle
             }
             DrawWaves();
             if(age==2)DrawAir();
+            DrawStrikes();
             Camera();Animate();Weather();
         }
         void Camera(){

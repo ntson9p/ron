@@ -62,6 +62,8 @@ internal partial class Battle
             }
             internal bool Press(Vector2 pos){
                 var p=pos/U;var g=Game;
+                if(p.Y>H-55&&p.X>=532&&p.X<683){g.Hotkey(Key.V);return true;}
+                if(p.Y>H-55&&p.X>=687&&p.X<827&&g.port.Damage.Count>0){g.Hotkey(Key.L);return true;}
                 if(g.FleetAction&&g.selected<0){
                     if(p.Y>H-55&&p.X>=403&&p.X<526){g.ChartView();return true;}
                     if(g.helm&&p.Y>H-105&&p.Y<=H-55&&p.X<402){if(p.X>300)g.StopCarrier();return true;}
@@ -106,10 +108,11 @@ internal partial class Battle
                         Text(name,at.X-width/2,at.Y+5,12,paper,false,width);
                     }
                 }
+                Gunnery();
                 FrameBox(13,12,261,54);
                 Badge(43,39);
                 Text(places[g.age],74,38,21,paper,true);
-                Text("CITY CENTER     /     LEVEL  "+g.port.Tier[0],75,54,11,brass);
+                Text(g.port.Damage.ContainsKey(0)?"CITY CENTER     /     RUINS":"CITY CENTER     /     LEVEL  "+g.port.Tier[0],75,54,11,brass);
                 for(int i=0;i<3;i++){
                     float x=W*.5f-222+i*148;
                     FrameBox(x,12,145,38,g.age==i);
@@ -158,8 +161,13 @@ internal partial class Battle
                     Text(g.SelectedName,30,H-65,19,paper,true);
                     string info=ship?(g.SelectedShip.Hold?"Anchored":g.SelectedShip.Manual?"Under orders":"Trading at sea"):
                         $"Level {g.port.Tier[g.selected]}    +{g.Rate(g.selected):0.0} {goods[yieldType[g.selected]]}/s";
+                    if(g.Armed){
+                        float wait=g.SelectedShip.Reload-g.port.Clock;
+                        info=g.Ammunition+(wait>0?$"    /    Reload {wait:0.0} s":"    /    Ready");
+                    }
+                    if(!ship&&g.port.Damage.ContainsKey(g.selected))info="Destroyed   /   Production stopped";
                     Text(info,30,H-44,13,jade);
-                    Text(ship?"Right-click open water to sail":professions[g.selected],30,H-27,12,brass);
+                    Text(g.Armed?"Right-click land target or open water":ship?"Right-click open water to sail":professions[g.selected],30,H-27,12,brass);
                     FrameBox(263,H-81,124,53);
                     int tier=ship?0:g.port.Tier[g.selected];
                     Text(ship?"T    Trade":tier==3?"Maximum":"U    Improve",265,H-58,13,paper,false,120);
@@ -172,8 +180,8 @@ internal partial class Battle
                     Text("I    Inspect",394,H-50,14,paper,false,121);
                 }
                 if(g.noteTime>0||g.paused){
-                    FrameBox(W*.5f-173,H-61,346,43);
-                    Text(g.noteTime>0?g.note:"Paused    /    Space to resume",W*.5f-172,H-34,14,paper,false,344);
+                    FrameBox(W*.5f-173,H-107,346,43);
+                    Text(g.noteTime>0?g.note:"Paused    /    Space to resume",W*.5f-172,H-80,14,paper,false,344);
                 }
                 if(g.stats){
                     FrameBox(13,73,260,34);Text($"{Engine.GetFramesPerSecond():0} FPS     /     {g.port.Fleet.Count} ships     /     "+(g.economy?"Economy":"Full detail"),28,95,13,jade);
@@ -188,13 +196,13 @@ internal partial class Battle
                         "Select a building to see its output. U pays for improvements.",
                         "N launches a new ship for 130 crowns and 140 supplies.",
                         "Select a ship and right-click open water to set a course.",
-                        "T resumes trade. Each delivery earns crowns at the customs house.",
+                        "V  Cycle warships      Right-click a building to fire      L  Restore city",
                         "I or double-click opens the model viewer. Esc returns to the city.",
                         "C  City Center       F  Flagship       Home  Overview       R  Reset this port",
                         "Wheel  Zoom        WASD or middle drag  Pan        Space  Pause",
                         "G  Graphics       E  Economy      F2  Hide UI      F11  Fullscreen      P  FPS",
                         "B  Carrier     O  Sea chart     X  Stop     J  Follow jet     K  Restart flight",
-                        "Click carrier, then right-click deep water. Double-click to inspect.",
+                        "X  Stop selected ship      T  Trade      Select carrier to order deep water",
                     "Hold Alt  Building names        M  Sound        Alt+F4  Exit"];
                     for(int i=0;i<lines.Length;i++)Text(lines[i],x+32,y+91+i*27,14,i<5?paper:jade);
                     Text("H or click to return",x,y+417,14,brass,false,578);

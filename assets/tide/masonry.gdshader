@@ -5,12 +5,57 @@ uniform sampler2D lightmap:filter_linear,repeat_disable;
 uniform sampler2D noise_tex:filter_linear_mipmap,repeat_enable;
 uniform float clock;
 uniform bool moving;
+uniform bool breaking;
+uniform float fell_at;
+uniform vec3 contact;
+uniform vec4 blast_light;
+varying float scorch;
+vec3 spin(vec3 p0,vec3 axis,float angle){
+    float c=cos(angle);
+    return p0*c+cross(axis,p0)*sin(angle)+axis*dot(axis,p0)*(1.-c);
+}
 varying vec3 p;
 varying vec3 pos;
 varying vec3 n;
 varying vec3 local_n;
 void vertex(){
     p=VERTEX;
+    scorch=0.;
+    if(breaking){
+        // Decode the cell index. This is the inverse of TideFracture.Lattice.
+        float row=floor((UV2.x+256.)/512.);
+        vec3 cell=vec3(UV2.x-row*512.,row,UV2.y);
+        mat3 grid=mat3(vec3(1.,.08,.12),vec3(.27,1.,-.25),vec3(-.16,.11,1.));
+        vec3 hub=inverse(grid)*((cell+.5)*vec3(15.,12.,15.));
+        vec3 off=hub-contact;
+        float d=length(off);
+        vec3 h=fract(sin(vec3(dot(cell,vec3(17.,41.,5.)),dot(cell,vec3(3.,14.,81.)),dot(cell,vec3(11.,9.,63.))))*1587.36);
+        float kick=1.-smoothstep(11.,51.,d);
+        float elapsed=clock-fell_at;
+        float wait=mix(.74+min(d*.003,.39)+h.y*.19+.0012*hub.y,.0005*d,kick);
+        float t=max(0.,elapsed-wait);
+        vec3 axis=normalize(h-.498);
+        vec3 direction=normalize(off+axis*12.+vec3(0.,7.,0.));
+        vec3 vel=direction*(mix(9.,34.,h.x)+kick*123.);
+        vel.y=kick*(36.+65.*h.z)-16.;
+        float gravity=96.;
+        float start=max(0.,hub.y-3.);
+        float end_time=(vel.y+sqrt(vel.y*vel.y+4.*gravity*start))/(2.*gravity);
+        float flight=min(end_time,t);
+        float bounce=min(.3,max(0.,t-end_time));
+        float rot=(1.3+2.1*h.x+kick*5.)*(flight+bounce);
+        vec3 offset=vel*vec3(.82,1.,.82)*flight;
+        offset.y+=-gravity*flight*flight+33.*bounce*(.3-bounce);
+        vec3 frag=spin(VERTEX-hub,axis,rot);
+        float crush=smoothstep(end_time,end_time+.52,t);
+        frag.y*=1.-crush*.58;
+        VERTEX=hub+offset+frag;
+        // Keep cut edges inside the intact shell until this cell detaches.
+        if(COLOR.a>.99)VERTEX=mix(hub,VERTEX,smoothstep(.0,.041,t));
+        VERTEX.y=max(.2,VERTEX.y)-smoothstep(2.35,3.35,elapsed)*37.;
+        NORMAL=spin(NORMAL,axis,rot);
+        scorch=clamp(kick*.67+smoothstep(0.,.75,t)*(.46+.46*h.y),0.,.96);
+    }
     if(abs(COLOR.a*255.-11.)<.35){
         VERTEX.z+=sin(clock*4.+VERTEX.x*.395)*.847;
         VERTEX.y+=cos(clock*4.+VERTEX.x*.435)*.626;
@@ -96,5 +141,9 @@ void fragment(){
     vec3 ambient=vec3(.804,.846,.947)*(.25+.44*sky+.092*normal.y);
     vec3 direct=vec3(.799,.728,.632)*lit*(1.+.31*(1.-wn.y));
     vec3 color=paint*surf*(ambient+direct)+glow;
+    color=mix(color,color*vec3(.25,.21,.19)+vec3(.121,.101,.08)*(.78+.37*mark+.42*normal.y),scorch);
+    vec3 light_path=blast_light.xyz-pos;
+    float intensity=blast_light.w*max(0.,1.-length(light_path)/172.);
+    color+=vec3(1.,.45,.12)*intensity*intensity*(.28+.72*max(0.,dot(normal,normalize(light_path))));
     ALBEDO=color+vec3(.011,.013,.013);
 }

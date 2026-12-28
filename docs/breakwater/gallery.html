@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Port Azure · Breakwater</title>
+<style>
+*{box-sizing:border-box}body{margin:auto;max-width:1670px;background:#0a191e;color:#faefd8;padding:1.6vw 3vw 3vw;font:15px/1.5 "Segoe UI",sans-serif}
+header,nav,footer,.buttons{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+header{margin-bottom:1.15rem}b{color:#e9ba70;font-size:11px;letter-spacing:.2em}h1{font:normal 29px Georgia,serif;margin:4px 0}
+a{color:#a3ded6;text-decoration:none}a:hover{color:white}header a{color:#f2ce91;padding:10px 16px;border:1px solid #8e7451}
+main{display:grid;grid-template-columns:minmax(0,1fr) 214px;gap:19px}img{display:block;width:100%;aspect-ratio:16/9;background:#17282d}
+aside{overflow:auto;max-height:calc((min(94vw,1570px) - 230px)*.5625);padding-right:3px;scrollbar-color:#527277 #0a191e}
+button{background:transparent;border:1px solid #314b51;color:#cee1de;font:600 14px "Segoe UI",sans-serif;cursor:pointer;padding:8px;text-align:left}
+aside button{display:block;width:100%;margin-bottom:4px}button:hover,button:focus-visible{background:#213d42}
+button[aria-pressed=true]{background:#204149;color:#ffda90;border-color:#d5af6b}
+small{font-size:11px;margin-right:13px;opacity:.8}nav{margin-top:12px;color:#abcdcc}
+footer{margin-top:16px;padding-top:14px;border-top:1px solid #29434b}
+@media(max-width:900px){body{padding:15px}main{display:block}aside{max-height:none;display:flex;flex-wrap:wrap;gap:5px;margin-top:15px}aside button{width:auto;margin:0}small{display:none}h1{font-size:23px}}
+</style>
+<header><div><b>FARWATER &nbsp; / &nbsp; BREAKWATER</b><h1>Breakwater</h1></div><a href="strike.mp4">▶ &nbsp; Watch three strikes</a></header>
+<main><section>
+<a id="full" href="impact.png"><img alt="Port Azure" src="impact.png"></a>
+<nav><span id="description"></span><div class="buttons"><button id="prev" aria-label="Previous">←</button><button id="next" aria-label="Next">→</button></div></nav>
+</section><aside aria-label="In-game captures"></aside></main>
+<footer><span>1920 × 1080 &nbsp; · &nbsp; Click a picture for full size</span><a href="play.md">Controls</a><a href="results.md">Performance</a><a href="../horizon/gallery.html">Previous gallery</a></footer>
+<script>
+const frames=[
+['impact','Direct hit','A cruise missile strikes the face of the Finance tower.'],
+['orders','Target selection','Click a battleship, then right-click the wall or roof you want to hit.'],
+['launch','Missile launch','The ship keeps its course while the missile climbs out.'],
+['cruise','Crossing the harbor','The missile accelerates and arcs toward the city.'],
+['breach','Fire and fragments','A breach opens before the rest of the structure starts falling.'],
+['fracture','Broken facade','The walls peel away from the contact point.'],
+['collapse','Structural collapse','Upper floors fall into the dust.'],
+['dust','Dust cloud','Dust expands at ground level as the last pieces settle.'],
+['residue','Burning rubble','Hot spots and smoke persist briefly above the wreckage.'],
+['foundry','Final approach','A second missile descends toward the Foundry.'],
+['industrial','Foundry hit','The factory roof and chimneys separate as the blast spreads.'],
+['civic','City Center','A third strike hits the center of the civic complex.'],
+['aftermath','Smoke over the city','The adjoining blocks stay intact.'],
+['port','After three strikes','Press L to restore the buildings without resetting the fleet.']];
+const el=s=>document.querySelector(s);
+let current=0;
+const buttons=frames.map(([src,label],n)=>{
+ const b=document.createElement('button');b.innerHTML='<small>'+String(n+1).padStart(2,'0')+'</small>'+label;
+ b.onclick=()=>choose(n);el('aside').append(b);return b;
+});
+function choose(n){
+ current=(n+frames.length)%frames.length;
+ const [file,title,caption]=frames[current];
+ el('h1').textContent=title;el('#full').href=el('img').src=file+'.png';el('img').alt=caption;el('#description').textContent=caption;
+ buttons.forEach((b,i)=>b.setAttribute('aria-pressed',String(i===current)));
+ const list=el('aside'),b=buttons[current];
+ if(b.offsetTop-list.offsetTop<list.scrollTop||b.offsetTop+b.offsetHeight-list.offsetTop>list.scrollTop+list.clientHeight)list.scrollTop=b.offsetTop-list.offsetTop;
+}
+el('#next').onclick=()=>choose(current+1);el('#prev').onclick=()=>choose(current-1);
+document.addEventListener('keydown',e=>{if(e.key==='ArrowRight')choose(current+1);if(e.key==='ArrowLeft')choose(current-1)});
+choose(0);
+</script></html>

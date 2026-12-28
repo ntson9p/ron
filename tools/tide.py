@@ -753,8 +753,18 @@ def farms():
                 for j in range(10):slab(j*17-76.5,61*s,0,1.43,1.43,6.1,wood)
                 slab(0,61*s,3.61,156,1,1,oak)
 
+parcels=[]
+@contextmanager
+def parcel(label):
+    _,site,faces=groups[-1]
+    start=len(faces)
+    yield
+    parcels.append((site,start,len(faces)-start,label))
+
 def quarters():
     for u,v in [(-344,-16),(341,-136),(378,8),(370,151),(520,11),(566,128),(680,141),(-203,-177),(-210,-429),(62,-464),(236,-447)]:
+        faces=groups[-1][2]
+        start=len(faces)
         with at(u,v):
             if era==2:
                 if v==-16:
@@ -768,10 +778,13 @@ def quarters():
                     with at(0,24):boxstore(87,29,22)
                 else:
                     for i in [-1,1]:
-                        with at(32*i,0):cottage(48,49,31)
+                        with parcel("Row house"),at(32*i,0):cottage(48,49,31)
+                if v in (-16,8) or v<-200 or u>510:
+                    label="Apartments" if v in (-16,8) else "Storehouse"
+                    parcels.append((14,start,len(faces)-start,label))
             else:
                 for i in [-1,1]:
-                    with at(32*i,jitter(13),0,jitter(.145)):
+                    with parcel("Town house"),at(32*i,jitter(13),0,jitter(.145)):
                         cottage(rng.uniform(39,52),rng.uniform(39,59),rng.uniform(22,41))
                 for j in range(3):crate(j*8-15,39,7)
                 with at(65,-28):tree(14,era==0)
@@ -828,7 +841,7 @@ def district_extras():
             if era==2:container(0,0)
             else:
                 for i in (-1,1):
-                    with at(24*i,0):
+                    with parcel("Dock shed"),at(24*i,0):
                         slab(0,0,0,37,36,21,teak)
                         hip(37,36,21,12,roofred if i==1 else slate)
                         with at(0,18):arch(0,0,15,18,wood)
@@ -871,11 +884,11 @@ def harbour():
             for x,y in [(-394,160),(477,-199),(541,279)]:
                 with at(x,y):
                     for i in range(4):
-                        with at(30*(i%2),30*(i//2)):
+                        with parcel("Storage tank"),at(30*(i%2),30*(i//2)):
                             drum(0,0,0,14,28,white,16)
                             drum(0,0,28,14.3,2.1,cream,16,11)
                             drum(0,0,19,14.36,2,band,16)
-            with at(374,-311):highrise(87,84,6)
+            with parcel("Office tower"),at(374,-311):highrise(87,84,6)
         if era<2:
             group('Windmill rotor',103)
             with at(-240,274,55):vanes()
@@ -885,8 +898,12 @@ def build_tide(age):
     shadow_trees=('Woodland shadow casters',17,[])
     era=age
     band=[azure,paint('325589',2),paint('ae3426',2)][era]
-    rng.seed(1528+age);groups.clear()
+    rng.seed(1528+age);groups.clear();parcels.clear()
     harbour()
+    with open(ROOT/'assets'/'tide'/f'lots{age}.dat','wb') as f:
+        for g,start,count,label in parcels:
+            f.write(struct.pack('<iii24s',g,start,count,label.encode()))
+    if '--parcels' in sys.argv:return
     groups.append(shadow_trees)
     fleet()
     print(age,sum(len(f) for _,_,f in groups),'faces')
@@ -1102,4 +1119,4 @@ def fleet():
             else:sailboat(typ)
 if __name__=='__main__':
     args=sys.argv[sys.argv.index('--')+1:] if '--' in sys.argv else sys.argv[1:]
-    for age in map(int,args or ['0','1','2']):build_tide(age)
+    for age in map(int,[s for s in args if s!='--parcels'] or ['0','1','2']):build_tide(age)
