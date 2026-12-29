@@ -28,6 +28,9 @@ internal partial class Battle
             public Task<Queue<Cutter>> Cutting;
             public Queue<Cutter> Upload;
             public Task<Shape> Settling;
+            public Task<Remnant> Rebuild;
+            public Remnant PendingWall;
+            public Mesh Undamaged;
             public int[] Indices;
             public Rect2 Bounds;
             public Vector3 Center;
@@ -88,9 +91,16 @@ internal partial class Battle
             float z=float.NegativeInfinity;
             foreach(var s in sites.Values){
                 if(!s.Bounds.HasPoint(map)||port.Damage.ContainsKey(s.Id))continue;
+                var wall=s.Id==TowerId?port.Tower:null;
                 var ix=s.Indices;var p=s.Points;
-                for(int j=0;j<ix.Length;j+=3){
-                    var a=p[ix[j]];var b=p[ix[j+1]];var c=p[ix[j+2]];
+                List<int> faces=null;
+                if(wall!=null&&!wall.Tiles.TryGetValue(Remnant.Tile(map),out faces))continue;
+                int count=faces?.Count??ix.Length/3;
+                for(int i=0;i<count;i++){
+                    int j=faces==null?3*i:faces[i];
+                    var a=wall==null?p[ix[j]]:wall.Surface[j];
+                    var b=wall==null?p[ix[j+1]]:wall.Surface[j+1];
+                    var c=wall==null?p[ix[j+2]]:wall.Surface[j+2];
                     var u=Chart(b-a);var v=Chart(c-a);var t=map-Chart(a);
                     float d=u.Cross(v);
                     if(Abs(d)<.0001f)continue;
@@ -262,15 +272,22 @@ internal partial class Battle
         }
         void RestoreDamage(){
             Array.Clear(released);UploadShade();
-            foreach(var r in port.Rounds)ScheduleCut(sites[r.Id]);
+            if(age==2){
+                var s=sites[TowerId];
+                s.Undamaged??=s.Model.Mesh;
+                s.Model.Mesh=port.Tower?.Mesh??s.Undamaged;
+            }
+            foreach(var r in port.Rounds)PlanDamage(sites[r.Id],r.Hit);
             foreach(var pair in port.Damage)Break(sites[pair.Key],pair.Value);
         }
         void RestoreCity(){
             port.Rounds.Clear();port.Damage.Clear();
+            port.Breaches.Clear();port.Tower=null;
             foreach(var ship in port.Fleet)ship.Reload=0;
             foreach(var s in sites.Values){
                 s.Cleared=false;
                 s.Cutting=null;s.Settling=null;s.Upload=null;
+                s.PendingWall=null;s.Rebuild=null;
                 s.Model.Visible=true;
                 s.Debris?.QueueFree();s.Debris=null;
                 s.Pile?.QueueFree();s.Pile=null;

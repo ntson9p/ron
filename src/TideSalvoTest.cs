@@ -118,10 +118,10 @@ internal partial class Battle
                 Hotkey(Key.Space);
                 Test(port.Damage.Count==0,"no damage before impact");
                 Step(4);DrawScene();
-                Test(port.Damage.Count==2&&sites[3].Chunks>150&&sites[4].Chunks>90,"hit two structures");
-                Test(!sites[3].Model.Visible&&sites[3].Debris.Visible&&sites[3].Split!=null,"destruction geometry");
-                Test(sites[3].Upload==null&&sites[3].Split.GetSurfaceCount()>1,"staged tower upload complete");
-                Test(sites[0].Model.Visible&&Rate(0)>0&&Rate(3)==0,"economic damage isolated");
+                Test(port.Damage.Count==1&&port.Breaches.Count==1&&sites[4].Chunks>90,"hit two structures");
+                Test(sites[3].Model.Visible&&sites[4].Debris.Visible&&sites[4].Split!=null,"only foundry collapses");
+                Test(port.Tower.Batches.Count==0&&port.Tower.Mesh.GetSurfaceCount()>1,"staged tower upload complete");
+                Test(sites[0].Model.Visible&&Rate(0)>0&&Rate(3)>0&&Rate(3)<.63f&&Rate(4)==0,"economic damage isolated");
                 Step(4);
                 Test(sites[4].Split==null&&sites[4].Debris.Mesh!=null&&released.Any(x=>x>0),"settled wreck and cleared shade");
                 Switch(0);
@@ -129,7 +129,7 @@ internal partial class Battle
             if(frame==8){
                 Test(port.Damage.Count==0,"city isolation");
                 Switch(2);Step(.1f);
-                Test(port.Damage.Count==2&&sites[3].Debris!=null&&sites[3].Split==null,"wreck persists after switching");
+                Test(port.Damage.Count==1&&sites[3].Model.Mesh==port.Tower.Mesh&&sites[4].Debris!=null,"breach and wreck persist after switching");
                 Hotkey(Key.L);
                 Test(sites.Values.All(x=>x.Model.Visible&&x.Debris==null)&&Rate(3)>0,"restore city");
                 selected=101;PointClick(Sight(3),true);
@@ -142,7 +142,7 @@ internal partial class Battle
                 Hotkey(Key.L);TryFire(roof);
                 Test(port.Rounds.Count==1,"launch before port change");
                 Switch(1);Switch(2);Step(5);
-                Test(port.Damage.Count==1&&port.Damage[3].Hit.DistanceTo(roofHit)<.05f,"in-flight order resumes");
+                Test(port.Breaches.Count==1&&port.Breaches[0].Hit.DistanceTo(roofHit)<.05f,"in-flight order resumes");
                 Hotkey(Key.R);
                 Test(port.Damage.Count==0&&port.Rounds.Count==0,"reset removes damage");
             }
@@ -172,9 +172,10 @@ internal partial class Battle
             port.Clock=r1.Born+r1.Duration+.35f;AdvanceRounds();
             bool visible=site.Debris!=null&&!site.Model.Visible&&site.Chunks>0;
             port.Clock+=13;AdvanceRounds();
-            Test(visible&&site.Split==null&&site.Debris!=null&&site.Cleared&&port.Damage.Count==index+1,
+            bool correct=Localized(site)?site.Model.Visible&&port.Tower.Intact<1:visible&&site.Split==null&&site.Debris!=null&&site.Cleared;
+            Test(correct&&port.Damage.Count+port.Breaches.Count==index+1,
                 $"{places[age]} {id} {site.Name} ({site.Chunks})");
-            if(index==sites.Count-1)Test(sites.Values.All(x=>!x.Model.Visible),"entire city cleared");
+            if(index==sites.Count-1)Test(sites.Values.All(x=>x.Model.Visible==Localized(x)),"all sites struck and partial structures retained");
         }
     }
 }

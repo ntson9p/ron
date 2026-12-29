@@ -63,7 +63,11 @@ internal partial class Battle
             internal bool Press(Vector2 pos){
                 var p=pos/U;var g=Game;
                 if(p.Y>H-55&&p.X>=532&&p.X<683){g.Hotkey(Key.V);return true;}
-                if(p.Y>H-55&&p.X>=687&&p.X<827&&g.port.Damage.Count>0){g.Hotkey(Key.L);return true;}
+                if(p.Y>H-55&&p.X>=687&&p.X<827){
+                    if(g.port.Damage.Count+g.port.Breaches.Count>0)g.Hotkey(Key.L);
+                    else if(g.age==2)g.Hotkey(Key.Z);
+                    return true;
+                }
                 if(g.FleetAction&&g.selected<0){
                     if(p.Y>H-55&&p.X>=403&&p.X<526){g.ChartView();return true;}
                     if(g.helm&&p.Y>H-105&&p.Y<=H-55&&p.X<402){if(p.X>300)g.StopCarrier();return true;}
@@ -166,6 +170,8 @@ internal partial class Battle
                         info=g.Ammunition+(wait>0?$"    /    Reload {wait:0.0} s":"    /    Ready");
                     }
                     if(!ship&&g.port.Damage.ContainsKey(g.selected))info="Destroyed   /   Production stopped";
+                    if(g.selected==TowerId&&g.port.Tower!=null)
+                        info=$"Damaged    /    +{g.Rate(TowerId):0.00} crowns/s";
                     Text(info,30,H-44,13,jade);
                     Text(g.Armed?"Right-click land target or open water":ship?"Right-click open water to sail":professions[g.selected],30,H-27,12,brass);
                     FrameBox(263,H-81,124,53);
@@ -180,8 +186,9 @@ internal partial class Battle
                     Text("I    Inspect",394,H-50,14,paper,false,121);
                 }
                 if(g.noteTime>0||g.paused){
-                    FrameBox(W*.5f-173,H-107,346,43);
-                    Text(g.noteTime>0?g.note:"Paused    /    Space to resume",W*.5f-172,H-80,14,paper,false,344);
+                    float nx=Max(g.selected<0?403:539,W*.5f-173);
+                    FrameBox(nx,H-107,346,43);
+                    Text(g.noteTime>0?g.note:"Paused    /    Space to resume",nx+1,H-80,14,paper,false,344);
                 }
                 if(g.stats){
                     FrameBox(13,73,260,34);Text($"{Engine.GetFramesPerSecond():0} FPS     /     {g.port.Fleet.Count} ships     /     "+(g.economy?"Economy":"Full detail"),28,95,13,jade);
@@ -196,7 +203,7 @@ internal partial class Battle
                         "Select a building to see its output. U pays for improvements.",
                         "N launches a new ship for 130 crowns and 140 supplies.",
                         "Select a ship and right-click open water to set a course.",
-                        "V  Cycle warships      Right-click a building to fire      L  Restore city",
+                        "V  Warship    Z  Finance tower    Right-click to fire    L  Restore city",
                         "I or double-click opens the model viewer. Esc returns to the city.",
                         "C  City Center       F  Flagship       Home  Overview       R  Reset this port",
                         "Wheel  Zoom        WASD or middle drag  Pan        Space  Pause",

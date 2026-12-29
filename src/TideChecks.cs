@@ -18,7 +18,9 @@ internal partial class Battle
         readonly List<double> timings=new();
         void InitRun(string[] options){
             args=options;
+            bool breach=args.Any(x=>x is "--breach-view" or "--breach-film" or "--breach-check");
             automated=args.Any(x=>x is "--catalog" or "--check" or "--tour" or "--benchmark" or "--sortie" or "--flight-film" or "--flight-check" or "--bridge-check" or "--passage" or "--sea-film" or "--strike-view" or "--strike-film" or "--strike-check");
+            automated|=breach;
             if(!automated)return;
             output=args.FirstOrDefault(x=>x.StartsWith("--out="))?[6..]??ProjectSettings.GlobalizePath("user://cities");
             System.IO.Directory.CreateDirectory(output);
@@ -34,6 +36,8 @@ internal partial class Battle
         void Run(ref float dt){
             frame++;
             dt=1/30f;
+            if(args.Contains("--breach-view")||args.Contains("--breach-film")){BreachView(args.Contains("--breach-film"));return;}
+            if(args.Contains("--breach-check")){BreachChecks();return;}
             if(args.Contains("--strike-view")||args.Contains("--strike-film")){SalvoFilm(args.Contains("--strike-film"));return;}
             if(args.Contains("--strike-check")){SalvoTest();return;}
             if(args.Contains("--bridge-check")){BridgeTest();return;}
@@ -43,7 +47,18 @@ internal partial class Battle
             if(args.Contains("--flight-check")){AirTest();return;}
             if(args.Contains("--benchmark")){
                 bool harbor=args.Contains("--bombard")||args.Contains("--peace");
-                if(harbor&&frame==1){Switch(2);hidden=true;selected=100;}
+                if(args.Contains("--tower")){
+                    harbor=true;
+                    if(frame==1){Switch(2);Hotkey(Key.Z);mouse=ToScreen(StrikeMark(0));}
+                    if(frame is 65 or 202 or 338){
+                        int mark=frame==65?0:frame==202?1:2;
+                        mouse=ToScreen(StrikeMark(mark));
+                        if(!args.Contains("--peace"))TowerShot(mark);
+                    }
+                    if(frame==508&&!args.Contains("--peace")&&port.Breaches.Count!=3)
+                        throw new InvalidOperationException("Incomplete tower benchmark");
+                }
+                if(harbor&&frame==1&&!args.Contains("--tower")){Switch(2);hidden=true;selected=100;}
                 if(args.Contains("--bombard")&&frame is 65 or 169 or 272 or 374){
                     int id=frame switch{65=>3,169=>4,272=>0,_=>6};
                     TryFire(Sight(id));

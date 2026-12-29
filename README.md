@@ -1,4 +1,14 @@
-# Farwater · Breakwater
+# Farwater · Breach
+
+Run **build/breach/Farwater.exe** or extract **build/Farwater-Breach-Windows-x64.zip**. Press **Z** to frame the Finance tower and select a battleship. Right-click a wall or the roof, then aim at the hole again. **L** restores the city.
+
+![Finance tower after one strike](docs/breach/after.png)
+
+[Compare before and after](docs/breach/gallery.html) · [Watch three hits](docs/breach/breach.mp4) · [Controls](docs/breach/play.md) · [Method, cost and tests](docs/breach/results.md)
+
+The one-building trial uses `src/TideBreach.cs` and `src/TideSpall.cs`. The other targets retain their original collapse behavior.
+
+## Earlier release · Breakwater
 
 Run **build/breakwater/Farwater.exe** or extract **build/Farwater-Breakwater-Windows-x64.zip**. Select a ship with gold chevrons or press **V**. Right-click a roof or wall to fire. Right-click open water to move. **X** stops your vessel and **L** restores buildings.
 
@@ -46,8 +56,8 @@ Use Godot 4.7.2 .NET with the .NET 8 SDK and matching export templates. The prep
 dotnet build Farwater.csproj
 godot --headless --editor --path . --import
 godot --path .
-New-Item -ItemType Directory -Force build/breakwater
-godot --headless --path . --export-release "Windows Desktop" build/breakwater/Farwater.exe
+New-Item -ItemType Directory -Force build/breach
+godot --headless --path . --export-release "Windows Desktop" build/breach/Farwater.exe
 ```
 
 # Farwater · North Quay

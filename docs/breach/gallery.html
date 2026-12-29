@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Farwater · Finance tower</title>
+<style>
+*{box-sizing:border-box}
+body{margin:auto;max-width:1550px;background:#0c171d;color:#f6eedf;padding:22px 4vw 32px;font:15px/1.5 'Segoe UI',sans-serif}
+header,footer,nav,.meta{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+header{margin-bottom:14px}h1{font:normal 32px Georgia,serif;margin:3px 0}
+b,small{color:#edc584;font-size:11px;letter-spacing:.22em}
+a{color:#a3d8d3;text-decoration:none}a:hover{color:white}
+header a{color:#ffd990;border:1px solid #8c7148;padding:10px 15px}
+figure{margin:0;position:relative;aspect-ratio:16/9;background:#081217;overflow:hidden;--cut:27%}
+img{position:absolute;inset:0;width:100%;height:100%;display:block}
+#old{clip-path:inset(0 calc(100% - var(--cut)) 0 0)}
+i{position:absolute;top:0;bottom:0;left:var(--cut);width:2px;background:#ffe5ac;pointer-events:none;box-shadow:0 0 4px #0008}
+i:before{content:"↔";position:absolute;top:50%;left:-18px;border:1px solid #ffd897;background:#0c1f26;border-radius:50%;color:#ffd896;font:normal 22px/36px Georgia;text-align:center;width:36px}
+input{position:absolute;inset:0;width:100%;height:100%;margin:0;cursor:ew-resize;opacity:0;touch-action:none}
+figure:focus-within{outline:2px solid #ffd897}
+figure span{position:absolute;top:12px;background:#0a1720da;padding:5px 12px;text-transform:uppercase;font-size:11px;letter-spacing:.15em;font-weight:600}
+#left{left:12px}#right{right:12px}
+nav{justify-content:flex-start;gap:6px;margin:14px 0}
+button{border:1px solid #324952;background:#12252c;color:#c9dfdf;padding:8px 14px;cursor:pointer;font:600 14px 'Segoe UI',sans-serif}
+button:hover{border-color:#e2bb75}button[aria-pressed=true]{background:#23424a;border-color:#dfb466;color:#ffda96}
+.meta{color:#a4bcbf;margin-top:10px}footer{border-top:1px solid #31434b;padding-top:13px;margin-top:14px}
+@media(max-width:700px){body{padding:13px}h1{font-size:23px}button{font-size:12px;padding:6px}figure span{font-size:9px}}
+</style>
+<header><div><b>FARWATER &nbsp; / &nbsp; PORT AZURE</b><h1>Finance tower</h1></div>
+<a href="breach.mp4">▶ &nbsp; Watch three hits</a></header>
+<figure>
+<img id="new" src="after.png" alt="The tower with a breach in the front wall">
+<img id="old" src="before.png" alt="The intact tower">
+<i></i><span id="left">Before</span><span id="right">After one hit</span>
+<input type="range" value="27" min="0" max="100" aria-label="Amount of the undamaged view to show">
+</figure>
+<div class="meta"><span>Drag across the tower or use the arrow keys to compare.</span><a id="full" href="after.png">Open full size ↗</a></div>
+<nav aria-label="Impact stages"></nav>
+<p id="caption" aria-live="polite"></p>
+<footer><a href="aim.png">Aiming in the game</a><a href="play.md">Controls</a><a href="results.md">Method and cost</a></footer>
+<script>
+const stages=[
+ ['after','After one hit','A hit midway up the right wall exposes the floor plates and columns. The far wall and roof remain intact.'],
+ ['strike','Impact','The first burst ejects material around the clicked window.'],
+ ['fall','Falling debris','The damaged section sheds debris while the neighboring bays remain in place.'],
+ ['fire','Local fire','Smoke and fire originate on the exposed floors and fade over time.'],
+ ['second','Second impact','The second shot opens the opposite wall. The first opening remains.'],
+ ['pair','Two hits','Both openings after the smoke has cleared.'],
+ ['roof','Roof impact','The third impact opens the stepped roof.'],
+ ['three','Three hits','Both walls and the roof retain their own openings. Rubble rests at the foot of the tower.'],
+ ['corner','Corner only','After restoration, one hit at a corner cuts across both faces.']
+];
+const get=s=>document.querySelector(s), slider=get('input');
+const buttons=stages.map(([file,title,caption],i)=>{
+ const b=document.createElement('button');b.textContent=title;
+ b.onclick=()=>{
+   get('#right').textContent=title;
+   get('#caption').textContent=caption;
+   get('#new').src=get('#full').href=file+'.png';
+   get('#new').alt=caption;
+   buttons.forEach((button,n)=>button.setAttribute('aria-pressed',String(i===n)));
+ };
+ get('nav').append(b);return b;
+});
+slider.oninput=()=>{
+ get('figure').style.setProperty('--cut',slider.value+'%');
+ get('#left').hidden=slider.value<8;get('#right').hidden=slider.value>83;
+};
+buttons[0].click();
+</script>
+</html>

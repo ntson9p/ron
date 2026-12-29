@@ -48,6 +48,8 @@ internal partial class Battle
             public readonly float[] Bank=[540,380,160];
             public readonly List<Ship> Fleet=new();
             public readonly Dictionary<int,Scar> Damage=new();
+            public readonly List<Scar> Breaches=new();
+            public Remnant Tower;
             public readonly List<Round> Rounds=new();
         }
         readonly City[] cities=[new(),new(),new()];
@@ -195,7 +197,8 @@ internal partial class Battle
             ship.Tail=Put(wake,"Wake");
         }
         void Notice(string msg){note=msg;noteTime=2.25f;}
-        float Rate(int i)=>port.Damage.ContainsKey(i)?0:port.Tier[i]*(i==0?1.5f:.63f);
+        float Rate(int i)=>port.Damage.ContainsKey(i)?0:port.Tier[i]*(i==0?1.5f:.63f)*
+            (i==TowerId&&port.Tower!=null?port.Tower.Intact:1);
         void Improve(){
             if(selected<0||selected>=13)return;
             if(port.Damage.ContainsKey(selected)){Notice("Building destroyed    /    L to restore city");return;}

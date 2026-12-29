@@ -141,6 +141,28 @@ void fragment(){
     vec3 ambient=vec3(.804,.846,.947)*(.25+.44*sky+.092*normal.y);
     vec3 direct=vec3(.799,.728,.632)*lit*(1.+.31*(1.-wn.y));
     vec3 color=paint*surf*(ambient+direct)+glow;
+    if(!breaking && UV2.y>1.9){
+        float burn=UV2.x;
+        float grit=noise_at((pos.xy+vec2(pos.z*.72,pos.z*.54))*.83);
+        float crust=noise_at((pos.xy+vec2(-pos.z*.79,pos.z*.11))*.32);
+        if(k>200.){
+            float key=clamp(dot(normal,sun)*.96+normal.y*.26,0.,1.);
+            float exposure=k>203.?.64:.29+.34*burn;
+            color=paint*exposure*(.54+key+.47*grit+.24*crust);
+            if(k==204.)color+=vec3(.084,.067,.038)*smoothstep(.21,.47,grit);
+        }else{
+            float soot=smoothstep(.05,.67,burn+burn*(crust*.82+grit*.57));
+            vec3 cinder=vec3(.066,.053,.047)+vec3(.084,.079,.072)*(grit+.42*crust+lit);
+            color=mix(color,cinder+color*.14,soot*.94);
+            color+=vec3(.17,.09,.028)*smoothstep(.68,.95,burn)*max(.0,grit);
+            if(k==1.&&burn>.015){
+                // Hairline cracks run out into the surviving glass.
+                vec2 pane=uv*vec2(.175,.112);
+                float split=abs(sin(2.9*pane.x+1.6*pane.y+.61*sin(4.3*pane.y)+.24*grit));
+                color+=vec3(.26,.31,.34)*(1.-smoothstep(.018,.091,split))*smoothstep(.04,.46,burn);
+            }
+        }
+    }
     color=mix(color,color*vec3(.25,.21,.19)+vec3(.121,.101,.08)*(.78+.37*mark+.42*normal.y),scorch);
     vec3 light_path=blast_light.xyz-pos;
     float intensity=blast_light.w*max(0.,1.-length(light_path)/172.);

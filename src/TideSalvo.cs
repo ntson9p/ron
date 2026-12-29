@@ -12,7 +12,7 @@ internal partial class Battle
     internal partial class Tide
     {
         readonly record struct Round(int Id,Vector3 Start,Vector3 Hit,float Born,float Duration);
-        Batch firelight,gas,motors,splinters,mist;
+        Batch firelight,gas,motors,splinters,mist,slabs,fallenShadow;
         ShaderMaterial rubblePaint;
         const float ReloadTime=2.6f;
         string Ammunition=>age switch{0=>"Fire pot",1=>"Cannon",_=>"Cruise missile"};
@@ -119,9 +119,12 @@ internal partial class Battle
                 }
                 FrameBox(532,H-55,151,41,g.Armed);
                 Text(g.age==2?"V    Battleship":"V    Warship",532,H-29,14,paper,false,151);
-                if(g.port.Damage.Count!=0){
+                if(g.port.Damage.Count!=0||g.port.Breaches.Count!=0){
                     FrameBox(687,H-55,140,41);
                     Text("L    Restore city",687,H-29,14,brass,false,140);
+                }else if(g.age==2){
+                    FrameBox(687,H-55,140,41);
+                    Text("Z    Focus tower",687,H-29,14,jade,false,140);
                 }
             }
         }
@@ -155,6 +158,11 @@ internal partial class Battle
             var chip=new Shape();
             chip.Rock(Vector3.Zero,Vector3.One,Colors.White,5);
             splinters=new(app,chip.Mesh(rubblePaint),480,"Fragments");
+            var block=new Shape();
+            block.Box(0,0,0,2,1,1.5f,Colors.White);
+            block.Box(-.36f,.49f,.25f,1.1f,.23f,.46f,C("7b7065"),-.12f);
+            slabs=new(app,block.Mesh(rubblePaint),336,"Spalled concrete and bent trim");
+            fallenShadow=new(app,Card(Mat("tide/contact"),true),480,"Debris contact");
         }
         bool TryFire(Vector2 map){
             if(SelectedShip==null)return false;
@@ -164,7 +172,7 @@ internal partial class Battle
             var vessel=SelectedShip;
             if(Pending(s.Id)){Notice("Already under fire");return true;}
             if(vessel.Reload>port.Clock){Notice($"Reloading    /    {vessel.Reload-port.Clock:0.0} s");return true;}
-            ScheduleCut(s);
+            PlanDamage(s,hit);
             var launch=District(vessel.Pos)+Yaw(vessel.Course)*new Vector3(29,age==2?22:17,4);
             var duration=age==2?1.32f+launch.DistanceTo(hit)/447:1.06f+launch.DistanceTo(hit)/582;
             port.Rounds.Add(new(s.Id,launch,hit,port.Clock,duration));
@@ -193,6 +201,20 @@ internal partial class Battle
             for(int i=port.Rounds.Count-1;i>=0;i--){
                 var r=port.Rounds[i];
                 var s=sites[r.Id];
+                if(Localized(s)){
+                    bool impactDue=port.Clock>=r.Born+r.Duration;
+                    if(impactDue||!uploaded&&(s.Rebuild?.IsCompleted==true||s.PendingWall?.Batches.Count>0)){
+                        UploadTower(s,impactDue);uploaded=true;
+                    }
+                    if(!impactDue)continue;
+                    port.Rounds.RemoveAt(i);
+                    port.Tower=s.PendingWall;s.PendingWall=null;
+                    port.Breaches.Add(new(r.Hit,r.Born+r.Duration,r));
+                    s.Model.Mesh=port.Tower.Mesh;
+                    app.PlaySound(3,-5,.92f);app.PlaySound(2,-10,1.63f);
+                    Notice($"Finance tower    /    {port.Breaches.Count} hit{(port.Breaches.Count==1?"":"s")}    /    Still standing");
+                    continue;
+                }
                 if(!uploaded&&(s.Upload!=null||s.Cutting?.IsCompleted==true)){
                     Prepare(s,false);uploaded=true;
                 }else if(!uploaded&&s.Settling?.IsCompleted==true&&port.Clock-r.Born>.52f){
@@ -360,6 +382,11 @@ internal partial class Battle
                 }
                 Eruption(s,hit,t);
             }
+            for(int i=port.Breaches.Count-1;i>=0;i--){
+                var wound=port.Breaches[i];
+                if(i>=port.Breaches.Count-7||port.Clock-wound.When<13)DrawBreach(wound,ref flash);
+            }
+            slabs.Flush();fallenShadow.Flush();
             stone.SetShaderParameter("blast_light",flash);
             sea.SetShaderParameter("blast_light",flash);
             gas.Flush();firelight.Flush();motors.Flush();mist.Flush();splinters.Flush();

@@ -101,6 +101,15 @@ internal partial class Battle
                     }
                     break;
                 case Key.L:RestoreCity();break;
+                case Key.Z:
+                    if(age==2){
+                        if(!Armed)selected=100;
+                        helm=false;tracking=0;pan=false;
+                        focus=Chart(sites[TowerId].Center);
+                        zoom=goal=FleetAction?3.86f:3.32f;
+                        Notice("Right-click a wall or roof to fire");
+                    }
+                    break;
                 case Key.T:
                     if(SelectedShip!=null){SelectedShip.Manual=SelectedShip.Hold=false;SelectedShip.Target=lanes[(selected-100)%lanes.Length];}
                     break;
@@ -132,7 +141,7 @@ internal partial class Battle
                 float step=b.ButtonIndex==MouseButton.WheelUp?1.153f:1/1.153f;
                 if(inspect)span=Mathf.Clamp(span/step,Id is 21 or 22?6:34,585);
                 else{
-                    goal=Mathf.Clamp(goal*step,MinZoom,tracking!=0?7:3.8f);
+                    goal=Mathf.Clamp(goal*step,MinZoom,tracking!=0?7:age==2?6.8f:3.8f);
                     if(goal<1&&tracking!=0)tracking=0;
                 }
                 return;
