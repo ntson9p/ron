@@ -75,7 +75,7 @@ internal partial class Battle
             else Eject(plan,hit.Hit,outward,t,roof);
             if(t>=12)return;
             if(t<.96f){
-                Exhaust(hit.Shot,hit.Hit+Vector3.Up*10*t,hit.Shot.Duration,t);
+                if(age==2)Exhaust(hit.Shot,hit.Hit+Vector3.Up*10*t,hit.Shot.Duration,t);
                 float w=1.27f*Exp(-7*t)+.43f*(1-Ease(.11f,.89f,t));
                 if(w>flash.W)flash=new(hit.Hit.X,hit.Hit.Y,hit.Hit.Z,w);
             }
@@ -100,8 +100,8 @@ internal partial class Battle
                 float u=Hash01(i);
                 float lift=roof?0:plan.Lobby+Floor((q.Y-plan.Lobby)/plan.Pitch)*plan.Pitch-q.Y;
                 var seat=hit.Hit+side*((i-2)*7)+Vector3.Up*(roof?0:Max(2-q.Y,lift+(i%2==0?0:plan.Pitch)));
-                if(plan.Masonry)seat=hit.Hit+side*((i-2)*4.9f)+Vector3.Up*(roof?0:Max(2-q.Y,-11+3*(i%3)));
-                if(roof)seat+=outward*((u-.5f)*35);
+                if(plan.Masonry)seat=hit.Hit+side*((i-2)*Min(4.9f,plan.Radius*.31f))+Vector3.Up*(roof?0:Max(2-q.Y,-11+3*(i%3)));
+                if(roof)seat+=outward*((u-.5f)*(plan.Design==null?35:1.4f*plan.Radius));
                 else seat+=outward*(i%2==0?-5:1);
                 for(int j=0;j<5;j++){
                     float f=Mathf.PosMod(t*(1.38f+u*.46f)+j*.2f+.39f*i,1);

@@ -120,13 +120,13 @@ internal partial class Battle
                 foreach(var item in NavalButtons){
                     if(!ShowNaval(item.Key))continue;
                     FrameBox(item.X,H-55,item.Width,41,item.Key==Key.V&&g.Armed);
-                    Text(item.Key==Key.V&&g.age!=2?"V  Warship":item.Title,item.X,H-29,14,
+                    Text(item.Title,item.X,H-29,13,
                         item.Key==Key.V?paper:item.Key==Key.L?brass:jade,false,item.Width);
                 }
             }
             static readonly (Key Key,int X,int Width,string Title)[] NavalButtons=[
-                (Key.V,532,105,"V  Battleship"),(Key.Q,641,97,"Q  Customs"),
-                (Key.Z,742,79,"Z  Tower"),(Key.L,825,91,"L  Restore")];
+                (Key.V,532,80,"V  Ship"),(Key.Y,616,75,"Y  Tour"),(Key.Q,695,86,"Q  Customs"),
+                (Key.Z,785,65,"Z  Tower"),(Key.L,854,66,"L  Repair")];
             bool ShowNaval(Key key)=>key switch{
                 Key.Q or Key.Z=>Game.age==2,
                 Key.L=>Game.port.Damage.Count!=0||Game.port.Breaches.Count!=0,

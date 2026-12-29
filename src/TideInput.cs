@@ -101,6 +101,7 @@ internal partial class Battle
                     }
                     break;
                 case Key.L:RestoreCity();break;
+                case Key.Y:VisitPlot(1);break;
                 case Key.Q:
                 case Key.Z:
                     if(age==2){
@@ -143,7 +144,7 @@ internal partial class Battle
                 float step=b.ButtonIndex==MouseButton.WheelUp?1.153f:1/1.153f;
                 if(inspect)span=Mathf.Clamp(span/step,Id is 21 or 22?6:34,585);
                 else{
-                    goal=Mathf.Clamp(goal*step,MinZoom,tracking!=0?7:age==2?6.8f:3.8f);
+                    goal=Mathf.Clamp(goal*step,MinZoom,tracking!=0?7:8.5f);
                     if(goal<1&&tracking!=0)tracking=0;
                 }
                 return;

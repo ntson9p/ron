@@ -105,12 +105,12 @@ internal partial class Battle
                 InputCommand(click);
             }
             if(frame==1){
-                Switch(2,true);Button(685);
+                Switch(2,true);Button(734);
                 Expect(Armed&&zoom>4&&ToScreen(CustomsMark(0)).DistanceTo(screen/2)<screen.Y*.3f,"Customs shortcut button");
                 firstPoint=Probe(0);otherFace=Probe(1);roofPoint=Probe(2);
                 CustomsShot(0);
                 Expect(sites[CustomsId].Model.Mesh==sites[CustomsId].Undamaged&&port.Walls.Count==0,"original wall until contact");
-                Hotkey(Key.V);Button(778);
+                Hotkey(Key.V);Button(810);
                 Expect(selected==104&&ToScreen(StrikeMark(0)).DistanceTo(screen/2)<screen.Y*.3f,"tower button keeps second warship");
                 TowerShot(0);
                 Expect(port.Rounds.Count==2,"two simultaneous missiles for distinct structures");

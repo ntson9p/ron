@@ -20,7 +20,7 @@ internal partial class Battle
             args=options;
             bool breach=args.Any(x=>x is "--breach-view" or "--breach-film" or "--breach-check");
             automated=args.Any(x=>x is "--catalog" or "--check" or "--tour" or "--benchmark" or "--sortie" or "--flight-film" or "--flight-check" or "--bridge-check" or "--passage" or "--sea-film" or "--strike-view" or "--strike-film" or "--strike-check");
-            automated|=breach;
+            automated|=breach||args.Any(x=>x is "--patterns-view" or "--patterns-film" or "--patterns-check");
             if(!automated)return;
             output=args.FirstOrDefault(x=>x.StartsWith("--out="))?[6..]??ProjectSettings.GlobalizePath("user://cities");
             System.IO.Directory.CreateDirectory(output);
@@ -36,6 +36,8 @@ internal partial class Battle
         void Run(ref float dt){
             frame++;
             dt=1/30f;
+            if(args.Contains("--patterns-check")){CheckPatterns();return;}
+            if(args.Contains("--patterns-view")||args.Contains("--patterns-film")){ShowPatterns(args.Contains("--patterns-film"));return;}
             if(args.Contains("--breach-view")||args.Contains("--breach-film")){BreachView(args.Contains("--breach-film"));return;}
             if(args.Contains("--breach-check")){
                 if(args.Contains("--customs"))CustomsChecks();else BreachChecks();
@@ -49,7 +51,9 @@ internal partial class Battle
             if(args.Contains("--flight-film")){AirFilm();return;}
             if(args.Contains("--flight-check")){AirTest();return;}
             if(args.Contains("--benchmark")){
-                bool harbor=args.Contains("--bombard")||args.Contains("--peace");
+                bool street=args.Contains("--street");
+                bool harbor=street||args.Contains("--bombard")||args.Contains("--peace");
+                if(street)StreetBenchmark();
                 bool paired=args.Contains("--paired");
                 bool house=paired||args.Contains("--customs");
                 if(house||args.Contains("--tower")){
@@ -72,7 +76,7 @@ internal partial class Battle
                     if(frame==508&&!args.Contains("--peace")&&port.Breaches.Count!=(paired?6:3))
                         throw new InvalidOperationException("Incomplete breach benchmark");
                 }
-                if(harbor&&frame==1&&!house&&!args.Contains("--tower")){Switch(2);hidden=true;selected=100;}
+                if(harbor&&!street&&frame==1&&!house&&!args.Contains("--tower")){Switch(2);hidden=true;selected=100;}
                 if(args.Contains("--bombard")&&frame is 65 or 169 or 272 or 374){
                     int id=frame switch{65=>3,169=>4,272=>0,_=>6};
                     TryFire(Sight(id));

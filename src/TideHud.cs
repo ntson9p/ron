@@ -112,6 +112,18 @@ internal partial class Battle
                     }
                 }
                 Gunnery();
+                if(g.plotIndex>=0&&g.Armed&&g.zoom>2.7f&&g.tracking==0){
+                    var id=g.plots[g.plotIndex];var site=g.sites[id];
+                    if(site.Bounds.GetCenter().DistanceTo(g.focus)<55){
+                        var spec=g.Plans[id].Design;
+                        float y=g.stats?118:73;
+                        FrameBox(13,y,244,94);
+                        Text(site.Name,27,y+27,18,paper,true);
+                        Text($"{spec.Wall}  /  {spec.Frame}  /  {spec.Heights.Length} floor{(spec.Heights.Length==1?"":"s")}",27,y+50,13,jade);
+                        string state=g.port.Walls.TryGetValue(id,out var remnant)?$"{remnant.HitCount} hit{(remnant.HitCount==1?"":"s")}":"Intact";
+                        Text($"{state}      Y   Next   {g.plotIndex+1} / {g.plots.Length}",27,y+76,13,brass);
+                    }
+                }
                 FrameBox(13,12,261,54);
                 Badge(43,39);
                 Text(places[g.age],74,38,21,paper,true);
@@ -202,7 +214,7 @@ internal partial class Battle
                         "Select a building to see its output. U pays for improvements.",
                         "N launches a new ship for 130 crowns and 140 supplies.",
                         "Select a ship and right-click open water to set a course.",
-                        "V  Warship    Q  Customs    Z  Tower    Right-click to fire    L  Restore",
+                        "V  Warship    Y  Buildings    Q  Customs    Z  Tower    L  Restore",
                         "I or double-click opens the model viewer. Esc returns to the city.",
                         "C  City Center       F  Flagship       Home  Overview       R  Reset this port",
                         "Wheel  Zoom        WASD or middle drag  Pan        Space  Pause",

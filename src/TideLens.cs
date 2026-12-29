@@ -89,15 +89,15 @@ internal partial class Battle
                 if(inspect)plane=1900;
                 else if(tracking==2)plane-=ScreenPlane.Z.Dot(air.Jets[air.Lead].Pose.Origin-P(focus));
                 else if(tracking==1)plane-=DeckHeight/S;
-                else if(age==2&&zoom>2){
+                else if(zoom>2){
                     float nearest=85;
                     if(SelectedShip!=null)plane-=19/S;
                     foreach(var id in Plans.Keys){
                         var center=sites[id].Center;
                         float distance=Chart(center).DistanceTo(focus);
-                        if(distance>=nearest)continue;
+                        if(distance>=nearest||id>=30&&distance>45)continue;
                         nearest=distance;
-                        plane=1950-ScreenPlane.Z.Dot(center-P(focus))-17;
+                        plane=1950-ScreenPlane.Z.Dot(center-P(focus))-(id>=30?8:17);
                     }
                 }
                 else if(SelectedShip!=null)plane-=19/S;

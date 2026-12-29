@@ -1,4 +1,14 @@
-# Farwater · Kiln
+# Farwater · Atlas
+
+Launch **build/atlas/Farwater.exe** or extract **build/Farwater-Atlas-Windows-x64.zip**. Press **Y** to visit a generated building with a warship selected. Right-click a wall or roof. Use **1**, **2** or **3** to switch ports and **L** to repair the city.
+
+![Bonded warehouse after two hits](docs/atlas/bond-roof.png)
+
+[Compare 13 designs](docs/atlas/gallery.html) · [Watch three eras](docs/atlas/atlas.mp4) · [Controls](docs/atlas/play.md) · [Add a building](docs/atlas/building.md) · [Performance and tests](docs/atlas/results.md)
+
+The catalog in [tools/blueprints.json](tools/blueprints.json) controls 68 properties. Run `python tools/construct.py` after editing it to regenerate the affected lighting, placements and structure data. The repository includes the baked assets. Two additional landmarks use the earlier bespoke plans.
+
+## Earlier release · Kiln
 
 Run **build/kiln/Farwater.exe** or extract **build/Farwater-Kiln-Windows-x64.zip**. Press **Q** to frame Port Azure’s Customs house with a battleship selected. Right-click the canopy above the columns. Aim through the opening to reach the interior. Press **Z** to switch to the Finance tower and **L** to restore the city.
 
@@ -26,7 +36,7 @@ Run **build/breakwater/Farwater.exe** or extract **build/Farwater-Breakwater-Win
 
 [Watch the three strikes](docs/breakwater/strike.mp4) · [Gallery](docs/breakwater/gallery.html) · [Controls](docs/breakwater/play.md) · [Performance and implementation](docs/breakwater/results.md)
 
-The main changes are in `src/TideSalvo.cs`, `src/TideFracture.cs` and `assets/tide/`. All baked data is included. To regenerate the lot boundaries after editing the city geometry, run `python tools/tide.py --parcels` against the same source as the baked city meshes. Run `python tools/billows.py` with NumPy and SciPy to rebuild the gas fields.
+The main changes are in `src/TideSalvo.cs`, `src/TideFracture.cs` and `assets/tide/`. All baked data is included. To regenerate the city geometry and matching lot boundaries use `python tools/construct.py`. Run `python tools/billows.py` with NumPy and SciPy to rebuild the gas fields.
 
 ## Earlier release · Open Horizon
 

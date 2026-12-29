@@ -6,6 +6,12 @@ from pathlib import Path
 sys.path.insert(0,str(Path(__file__).resolve().parent))
 from quay import *
 import quay as q
+import json
+from math import radians
+from blueprints import Catalog
+
+catalog=Catalog()
+blueprints=[]
 
 ANGLE=-.71
 cache=ROOT/'build'/'cities-cache'
@@ -688,6 +694,12 @@ def tree(r=15,palm=False):
     u=(x-504)*cos(ANGLE)+(y-380/S)*sin(ANGLE)
     v=-(x-504)*sin(ANGLE)+(y-380/S)*cos(ANGLE)
     if v>coast(u)-8 or (abs(u-100)<13 and v<0):return
+    # Keep trunks out of lots and the projected canopy off the facade.
+    # Exclude both the billboard and the corresponding shadow caster.
+    for px,py,sx,sy,w,d in clearances:
+        dx=x-px;dy=y-py
+        if abs(dx*sx+dy*sy)<w+.43*r and abs(dy*sx-dx*sy)<d+.43*r:return
+        if 0<dy*S<r*(3.5 if palm else 3.1)+.31*(w+d) and abs(dx)<.93*r+.59*(w+d):return
     typ=3 if palm else (2 if era==1 and len(trees)%3 else len(trees)%2)
     trees.append((x,y,r,typ))
     # Keep shadow casters in Blender. The game draws pre-rendered crowns.
@@ -761,31 +773,128 @@ def parcel(label):
     yield
     parcels.append((site,start,len(faces)-start,label))
 
+def shell_from_plan(p):
+    first=len(groups[-1][2])
+    w,d,h=p.width,p.depth,p.eaves
+    skin=dict(sand=paint('c89f71',21),cream=paint('e5d3af',21),ochre=paint('d9b284',21),
+              brick=paint('aa5940',5),rose=paint('bf785d',21),plank=teak,
+              white=paint('d7d2c5',12),cement=paint('b1aba0',21))[p.facing]
+    accent=paint(p.accent,4 if p.frame=='oak' else 2)
+    trim=chestnut if p.wall=='timber' else (cut if p.wall=='stone' else cream)
+    store=p.use=='storage'
+    pedestal(w,d)
+    for side in range(4):
+        l,b=(w,d) if side%2==0 else (d,w)
+        bays=p.bays if side%2==0 else max(2,round(d*p.bays/w))
+        with at(a=side*pi/2),at(0,b*.5):
+            slab(0,-p.thickness*.5,1.8,l,p.thickness,h-1.8,skin)
+            for sign in (-1,1):
+                slab(sign*(l*.5-1),-.13,1.8,2.26,1.67,h-1.8,trim)
+            slab(0,.22,2,l,1.13,1.16,base)
+            y=2
+            step=(l-4)/bays
+            for floor,pitch in enumerate(p.levels):
+                if floor:slab(0,.36,y-1.19,l,1.12,1.47,trim)
+                for bay in range(bays):
+                    x=(bay+.5-bays/2)*step
+                    a=min(step*.60,12.5)
+                    if side==0 and bay==bays//2 and floor==0:
+                        if store:
+                            gate=min(18,step*.99)
+                            top=pitch*.72
+                            slab(x,.52,y,gate+1.4,1.5,top+1.1,seal)
+                            for s in (-1,1):
+                                slab(x+s*gate/4,1.4,y,gate*.48,.63,top,accent)
+                                slab(x+s*(gate/2+.89),1,y,1.4,2.5,top+1,trim)
+                            for j in range(1,int(top/1.8)):
+                                slab(x,1.73,y+1.8*j,gate,.34,.21,black)
+                            slab(x,2.31,y+top,gate+5,6,1.05,trim)
+                        elif p.frame=='oak':arch(x,y,min(10,a),pitch*.79,trim,door=True)
+                        else:entry(x,y,7.5,10)
+                        continue
+                    if p.wall=='timber' and side!=0:
+                        slab(x,.4,y,1.24,1.15,pitch,chestnut)
+                    ht=min(pitch*.53,10)
+                    sill=y+(pitch-ht)*(.74 if store else .52)
+                    if p.wall=='stone' and side<2 and floor==0:
+                        arch(x,sill,a*.87,ht,trim,pane)
+                    else:
+                        window(x,sill,a,ht,3 if store else 2,store)
+                        if p.frame=='oak' and side<2:
+                            for s in (-1,1):
+                                sx=x+s*(a*.5+.86)
+                                slab(sx,.69,sill,1.57,.69,ht,accent)
+                                slab(sx,1.1,sill+ht*.19,1.65,.49,.41,wood)
+                    if side==0 and floor==1 and bay==bays//2 and not store:
+                        slab(0,1.84,y,step,5.32,1.13,trim,.23)
+                        rail(0,4,y+1.13,step-1,3.67,6)
+                y+=pitch
+            slab(0,.36,h-2.16,l,1.37,1.21,trim)
+            if store or p.frame!='oak':
+                slab(0,.45,h-4.11,l,1.01,1.58,accent)
+            if p.frame=='oak':
+                for j in range(1,int(l/4)):
+                    slab(j*4-l/2,.94,h-1.88,.98,1.69,1.12,wood)
+    attachments=[]
+    def support(x,z,y,r,fn):
+        # The baker preserves face order. Tag the range belonging to this attachment.
+        start=len(groups[-1][2])-first
+        with at(x,z,y):fn()
+        attachments.append([start,len(groups[-1][2])-first,x,z,y,r])
+    if p.roof=='flat':
+        roofdeck(w,d,h)
+        support(-w*.21,d*.19,h+2.4,3.3,lambda:hvac(0,0,0,13,8))
+        if store:
+            support(w*.21,-d*.21,h+2.4,4,lambda:hvac(0,0,0,16,9))
+            for j in (-1,1):slab(0,j*4,h+2.46,w*.7,1.36,1.43,zinc,.18)
+    elif p.roof=='terrace':
+        deck(w,d,h)
+        def stairwell():
+            frame(0,0,0,16,13,8,skin)
+            slab(0,0,8,18,15,1.62,trim,.31)
+            slab(0,6.6,0,5,.66,6.92,wood)
+        support(-w*.19,-d*.17,h+3.5,5.7,stairwell)
+        with at(0,d*.5,h*.46):
+            for i in range(8):
+                x=(i-4)*2.81
+                face(accent if i%2 else linen,(x,0,2),(x,8,-.2),(x+2.81,8,-.2),(x+2.81,0,2))
+            for i in (-1,1):beam((i*10.95,0,-3),(i*10.95,8,-.2),.55,wood)
+    else:
+        color=dict(slate=slate,clay=roofred,zinc=paint('66777c',20))[p.cover]
+        if p.roof=='hip':hip(w,d,h,p.rise,color,.48)
+        else:gable(w,d,h,p.rise,color,trim)
+        if not store:
+            def chimney():
+                frame(0,0,0,4.66,5.12,p.rise*.77+4,redbrick)
+                slab(0,0,p.rise*.77+4,5.7,6,1.54,trim,.24)
+                for s in (-1,1):drum(1.18*s,0,p.rise*.77+5.54,.93,2,lead,7)
+            support(w*.26,-d*.19,h,2.22,chimney)
+    return attachments
+
+def neighborhood(block):
+    for key,p,x,z,a in catalog.plots(era,block):
+        with parcel(p.name),at(x,z,0,radians(a)):
+            start=len(groups[-1][2])
+            state=rng.getstate()
+            rng.seed(f'{era}/{key}/{x}/{z}')
+            supports=shell_from_plan(p)
+            rng.setstate(state)
+            count=len(groups[-1][2])-start
+            blueprints.append(p.describe(key,q.pose,30+len(parcels),count,supports))
+
 def quarters():
-    for u,v in [(-344,-16),(341,-136),(378,8),(370,151),(520,11),(566,128),(680,141),(-203,-177),(-210,-429),(62,-464),(236,-447)]:
-        faces=groups[-1][2]
-        start=len(faces)
-        with at(u,v):
-            if era==2:
-                if v==-16:
-                    highrise(86,74,5,style='terrace')
-                    with at(0,-9,76):highrise(52,46,3,True)
-                    with at(-46,27):boxstore(35,47,26,cream)
-                elif v<-200 or u>510:boxstore(88,65,34)
-                elif u>460:highrise(78,76,7)
-                elif v==8:
-                    with at(0,-17):highrise(89,59,6,style='flats')
-                    with at(0,24):boxstore(87,29,22)
-                else:
-                    for i in [-1,1]:
-                        with parcel("Row house"),at(32*i,0):cottage(48,49,31)
-                if v in (-16,8) or v<-200 or u>510:
-                    label="Apartments" if v in (-16,8) else "Storehouse"
-                    parcels.append((14,start,len(faces)-start,label))
-            else:
-                for i in [-1,1]:
-                    with parcel("Town house"),at(32*i,jitter(13),0,jitter(.145)):
-                        cottage(rng.uniform(39,52),rng.uniform(39,59),rng.uniform(22,41))
+    if era==2:
+        with parcel("Apartments"),at(-344,-16):
+            highrise(86,74,5,style='terrace')
+            with at(0,-9,76):highrise(52,46,3,True)
+            with at(-46,27):boxstore(35,47,26,cream)
+        with parcel("Apartments"),at(378,8):
+            with at(0,-17):highrise(89,59,6,style='flats')
+            with at(0,24):boxstore(87,29,22)
+    neighborhood("inland")
+    if era<2:
+        for u,v in [(-344,-16),(341,-136),(378,8),(370,151),(520,11),(566,128),(680,141),(-203,-177),(-210,-429),(62,-464),(236,-447)]:
+            with at(u,v):
                 for j in range(3):crate(j*8-15,39,7)
                 with at(65,-28):tree(14,era==0)
 def site(id,name,x,y,fn,a=0):
@@ -836,15 +945,10 @@ def district_extras():
             for j in range(3):
                 drum(9*j,0,.11,4.72,2.6,cut,9)
                 drum(9*j,0,2.7,4.07,4,moss,8,2.86)
-    for u in (-517,512,735):
-        with at(u,230):
-            if era==2:container(0,0)
-            else:
-                for i in (-1,1):
-                    with parcel("Dock shed"),at(24*i,0):
-                        slab(0,0,0,37,36,21,teak)
-                        hip(37,36,21,12,roofred if i==1 else slate)
-                        with at(0,18):arch(0,0,15,18,wood)
+    if era==2:
+        for u in (-517,512,735):
+            with at(u,230):container(0,0)
+    neighborhood("wharf")
 def harbour():
     with at(504,380/S,0,ANGLE):
         site(0,'City Center',0,0,[citadel,capitol,newhall][era])
@@ -892,15 +996,22 @@ def harbour():
         if era<2:
             group('Windmill rotor',103)
             with at(-240,274,55):vanes()
-def build_tide(age):
-    global era,band,trees,shadow_trees
+def build_tide(age,destination=ROOT/'assets'/'tide'):
+    global era,band,trees,shadow_trees,clearances
     trees=[]
     shadow_trees=('Woodland shadow casters',17,[])
     era=age
+    clearances=[]
+    with at(504,380/S,0,ANGLE):
+        for section in ('inland','wharf'):
+            for key,p,x,y,a in catalog.plots(age,section):
+                px,py,_=pt((x,y,0))
+                yaw=ANGLE+radians(a)
+                clearances.append((px,py,cos(yaw),sin(yaw),p.width/2,p.depth/2))
     band=[azure,paint('325589',2),paint('ae3426',2)][era]
-    rng.seed(1528+age);groups.clear();parcels.clear()
+    rng.seed(1528+age);groups.clear();parcels.clear();blueprints.clear()
     harbour()
-    with open(ROOT/'assets'/'tide'/f'lots{age}.dat','wb') as f:
+    with open(destination/f'lots{age}.dat','wb') as f:
         for g,start,count,label in parcels:
             f.write(struct.pack('<iii24s',g,start,count,label.encode()))
     if '--parcels' in sys.argv:return
@@ -911,6 +1022,9 @@ def build_tide(age):
     with open(cache/f'{age}.raw','ab') as f:
         f.write(struct.pack('<i',len(trees)))
         for t in trees:f.write(struct.pack('<fffi',*t))
+        data=json.dumps(blueprints,separators=(',',':'),allow_nan=False).encode()
+        f.write(struct.pack('<4si',b'BLD1',len(data)))
+        f.write(data)
     if bpy:write_blend(models/(['Saffron','Bellhaven','PortAzure'][age]+'.blend'),True)
 
 def shipbody(typ):

@@ -76,6 +76,7 @@ internal partial class Battle
             if(frame==538&&!film)Capture("port");
             if(frame>=560)app.FinishGame();
         }
+        int targetIndex,testPort;
         void SalvoTest(){
             void Test(bool pass,string name){
                 if(!pass)throw new InvalidOperationException($"Naval test {frame}: {name}");
@@ -147,17 +148,16 @@ internal partial class Battle
                 Test(port.Damage.Count==0&&port.Rounds.Count==0,"reset removes damage");
             }
             if(frame<10)return;
-            int stage=(frame-10)/44,index=(frame-10)%44;
+            int stage=testPort,index=targetIndex;
             if(stage==3){
                 GD.Print($"ALL {assertions} NAVAL CHECKS PASSED");app.FinishGame();return;
             }
             if(index==0){
                 Switch(stage,true);
-                Test(sites.Count==(age==2?40:41),places[age]+" site count");
+                Test(sites.Count==13+LoadParcels(age).Length,places[age]+" site count");
                 selected=100;
                 Test(sites.Keys.All(k=>Aim(Sight(k),out _)?.Id==k),"all targets pickable before damage");
             }
-            if(index>=sites.Count)return;
             if(index==1){
                 Commission();
                 Test(port.Fleet.Count==6,"destroyed shipyard cannot launch ships");
@@ -175,7 +175,10 @@ internal partial class Battle
             bool correct=Localized(site)?site.Model.Visible&&port.Walls[id].Intact<1:visible&&site.Split==null&&site.Debris!=null&&site.Cleared;
             Test(correct&&port.Damage.Count+port.Breaches.Count==index+1,
                 $"{places[age]} {id} {site.Name} ({site.Chunks})");
-            if(index==sites.Count-1)Test(sites.Values.All(x=>x.Model.Visible==Localized(x)),"all sites struck and partial structures retained");
+            if(++targetIndex==sites.Count){
+                Test(sites.Values.All(x=>x.Model.Visible==Localized(x)),"all sites struck and partial structures retained");
+                targetIndex=0;testPort++;
+            }
         }
     }
 }

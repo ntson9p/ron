@@ -169,6 +169,7 @@ internal partial class Battle
                 if(id is >=0 and <13)Register(id,name,node);
             }
             PlantTrees(reader);
+            LoadPlans(reader);
             if(port.Fleet.Count==0){
                 for(int j=0;j<3;j++){
                     var origin=Local(P(berth[j]));

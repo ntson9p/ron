@@ -1,0 +1,90 @@
+{
+  "patterns": {
+    "caravan": {"name":"Caravan house","width":48,"depth":45,"levels":[20,16],"bays":3,"wall":"stone","facing":"sand","roof":"terrace","frame":"oak","accent":"157672"},
+    "loom": {"name":"Weaver's house","width":43,"depth":51,"levels":[24],"bays":3,"wall":"stone","facing":"cream","roof":"terrace","frame":"oak","accent":"a8452e"},
+    "garden": {"name":"Courtyard house","width":45,"depth":41,"levels":[18,15],"bays":3,"wall":"stone","facing":"ochre","roof":"hip","rise":10,"cover":"clay","frame":"oak","accent":"25617e"},
+    "guild": {"name":"Guild house","width":48,"depth":51,"levels":[21,18],"bays":3,"wall":"brick","facing":"brick","roof":"gable","rise":17,"cover":"slate","frame":"oak","accent":"32616d"},
+    "inn": {"name":"Merchant inn","width":50,"depth":42,"levels":[20,16],"bays":3,"wall":"brick","facing":"cream","roof":"hip","rise":16,"cover":"clay","frame":"oak","accent":"344d64"},
+    "town": {"name":"Town house","width":40,"depth":48,"levels":[19,16],"bays":3,"wall":"brick","facing":"rose","roof":"gable","rise":14,"cover":"clay","frame":"oak","accent":"3c6859"},
+    "quay": {"name":"Dock shed","width":37,"depth":36,"levels":[21],"bays":3,"wall":"timber","facing":"plank","roof":"hip","rise":12,"cover":"clay","frame":"oak","accent":"6f4530","use":"storage"},
+    "salt": {"name":"Salt store","width":39,"depth":38,"levels":[23],"bays":3,"wall":"timber","facing":"plank","roof":"gable","rise":13,"cover":"slate","frame":"oak","accent":"425f69","use":"storage"},
+    "terrace": {"name":"Row house","width":47,"depth":47,"levels":[18,16],"bays":3,"wall":"brick","facing":"brick","roof":"flat","frame":"concrete","accent":"395660"},
+    "apts": {"name":"Row house","width":48,"depth":49,"levels":[17,16,16],"bays":3,"wall":"concrete","facing":"white","roof":"flat","frame":"concrete","accent":"347277"},
+    "freight": {"name":"Freight depot","width":86,"depth":64,"levels":[32],"bays":5,"wall":"concrete","facing":"cement","roof":"flat","frame":"steel","accent":"2a6473","use":"storage"},
+    "foundry": {"name":"Machine works","width":86,"depth":63,"levels":[30],"bays":5,"wall":"brick","facing":"brick","roof":"gable","rise":15,"cover":"zinc","frame":"steel","accent":"1d6264","use":"storage"},
+    "bond": {"name":"Bonded warehouse","width":88,"depth":63,"levels":[20,17],"bays":5,"wall":"brick","facing":"brick","roof":"hip","rise":12,"cover":"zinc","frame":"steel","accent":"2d5661","use":"storage"}
+  },
+  "districts": {
+    "Saffron": {
+      "inland": [
+        ["caravan",-376,-21,-3],
+        ["loom",-312,-14,0],
+        ["garden",309,-130,4],
+        ["caravan",373,-138,-1],
+        ["loom",346,4,-5],
+        ["garden",410,12,2],
+        ["loom",338,152,3],
+        ["garden",402,146,-3],
+        ["caravan",488,13,0],
+        ["loom",552,17,4],
+        ["garden",534,126,-1],
+        ["caravan",598,124,-5],
+        ["garden",648,145,2],
+        ["caravan",712,142,3],
+        ["loom",-235,-182,-3],
+        ["garden",-171,-175,0],
+        ["caravan",-242,-423,4],
+        ["loom",-178,-431,-1],
+        ["caravan",30,-468,-5],
+        ["loom",94,-460,2],
+        ["garden",204,-446,3],
+        ["caravan",268,-452,-3]
+      ],
+      "wharf": [["quay",-541,230,0], ["quay",-493,230,0], ["quay",488,230,0], ["quay",536,230,0], ["quay",711,230,0], ["quay",759,230,0]]
+    },
+    "Bellhaven": {
+      "inland": [
+        ["guild",-376,-21,-3],
+        ["inn",-312,-14,0],
+        ["town",309,-130,4],
+        ["guild",373,-138,-1],
+        ["inn",346,4,-5],
+        ["town",410,12,2],
+        ["inn",338,152,3],
+        ["town",402,146,-3],
+        ["guild",488,13,0],
+        ["inn",552,17,4],
+        ["town",534,126,-1],
+        ["guild",598,124,-5],
+        ["town",648,145,2],
+        ["guild",712,142,3],
+        ["inn",-235,-182,-3],
+        ["town",-171,-175,0],
+        ["guild",-242,-423,4],
+        ["inn",-178,-431,-1],
+        ["guild",30,-468,-5],
+        ["inn",94,-460,2],
+        ["town",204,-446,3],
+        ["guild",268,-452,-3]
+      ],
+      "wharf": [["salt",-541,230,0], ["quay",-493,230,0], ["salt",488,230,0], ["quay",536,230,0], ["salt",711,230,0], ["quay",759,230,0]]
+    },
+    "Azure": {
+      "inland": [
+        ["terrace",309,-136,0],
+        ["apts",373,-136,0],
+        ["terrace",338,151,0],
+        ["apts",402,151,0],
+        ["bond",520,11,0],
+        ["foundry",566,128,0],
+        ["freight",680,141,0],
+        ["terrace",-235,-177,0],
+        ["apts",-171,-177,0],
+        ["freight",-210,-429,0],
+        ["bond",62,-464,0],
+        ["foundry",236,-447,0]
+      ],
+      "wharf": []
+    }
+  }
+}

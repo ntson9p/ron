@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Farwater · Building atlas</title>
+<style>
+:root{color-scheme:dark;--night:#0c191f;--ivory:#f3eddf;--muted:#a3bbc0;--gold:#f2c683;--rule:#314850;--sea:#86cec4}
+*{box-sizing:border-box}
+body{max-width:1680px;margin:auto;background:var(--night);color:var(--ivory);padding:22px 3.5vw;font:15px/1.45 'Segoe UI',system-ui,sans-serif}
+header,.cap,footer,nav,.tools{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+header{border-bottom:1px solid var(--rule);margin:0 0 19px;padding-bottom:15px}
+h1{font:normal 32px/1.15 Georgia,serif;margin:5px 0 0}
+small,h2{font:600 11px 'Segoe UI',sans-serif;letter-spacing:.19em;color:var(--gold);text-transform:uppercase}
+a{color:var(--sea);text-decoration:none}a:hover{color:white}
+header a{color:var(--gold);border:1px solid #886f48;padding:11px 18px}
+main{display:grid;grid-template-columns:210px minmax(0,1fr);gap:26px}
+aside{border-right:1px solid var(--rule);padding-right:18px}h2{margin:3px 0 9px}
+nav{display:block;margin-bottom:19px}
+button{border:1px solid var(--rule);background:none;color:var(--muted);text-align:center;cursor:pointer;padding:8px 13px;font:600 14px 'Segoe UI',sans-serif}
+nav button{border:none;border-left:2px solid transparent;width:100%;display:flex;justify-content:space-between;padding:8px 9px;font-weight:500}
+nav b{font:13px monospace;align-self:center;color:var(--sea)}
+button[aria-pressed=true]{background:#213e46;color:var(--gold);border-color:var(--gold)}
+button:hover{color:white;background:#162f36}
+figure{position:relative;overflow:hidden;aspect-ratio:1366/768;margin:0;background:#050e12;--cut:35%}
+img,input{position:absolute;inset:0;width:100%;height:100%;display:block}
+#before{clip-path:inset(0 calc(100% - var(--cut)) 0 0)}
+i{position:absolute;top:0;bottom:0;left:var(--cut);width:2px;background:#ffdfa0;pointer-events:none;box-shadow:0 0 4px #0008}
+i:before{content:"↔";position:absolute;top:47%;left:-18px;border:1px solid var(--gold);background:var(--night);border-radius:50%;color:var(--gold);font:normal 22px/36px Georgia;text-align:center;width:36px}
+input{margin:0;cursor:ew-resize;opacity:0;touch-action:none}
+figure:focus-within{outline:2px solid var(--gold)}
+figure span{position:absolute;top:12px;background:#0a1720da;padding:6px 12px;font-size:11px;text-transform:uppercase;letter-spacing:.11em;font-weight:600}
+#left{left:12px}#right{right:12px}
+.cap{margin:14px 0;color:var(--muted);font-size:14px}
+.tools{justify-content:start;gap:6px}
+#info{margin:10px 0;color:var(--muted)}
+footer{border-top:1px solid var(--rule);margin-top:15px;padding:15px 0;font-size:14px}
+summary{color:var(--sea);cursor:pointer}pre{white-space:pre-wrap;color:var(--gold);font-size:14px}
+details{border-top:1px solid var(--rule);margin-top:14px;padding-top:12px}p{max-width:78ch}
+@media(min-width:1100px){main{grid-template-columns:210px minmax(0,1fr)}article{max-width:calc((100vh - 258px)*1.778 + 60px);min-width:calc(100% - 90px)}}
+@media(max-width:920px){main{display:flex;flex-direction:column-reverse;gap:12px}aside{border:0}nav button{display:inline-flex;gap:10px;width:auto}nav{margin-bottom:12px}body{padding:14px}h1{font-size:26px}header a{padding:8px 11px}}
+</style>
+</head>
+<body>
+<header><div><small>Farwater &nbsp; / &nbsp; Building atlas</small><h1 id="title">Guild house</h1></div>
+<a href="atlas.mp4">▶ &nbsp; Watch all three eras</a></header>
+<main>
+<aside aria-label="Buildings"></aside>
+<article>
+<figure>
+<img id="after" src="guild-wall.webp" alt="Damaged guild house">
+<img id="before" src="guild-before.webp" alt="Undamaged guild house">
+<i></i><span id="left">Intact</span><span id="right">Wall hit</span>
+<input type="range" value="35" min="0" max="100" aria-label="Drag to reveal the intact building">
+</figure>
+<div class="cap"><div class="tools" aria-label="Impact stages">
+<button data-id="impact">Impact</button><button data-id="wall">Wall hit</button><button data-id="roof">Wall and roof</button></div>
+<span>Drag across the building to compare.</span><a id="full" href="guild-wall.webp">Full size ↗</a></div>
+<div id="info" aria-live="polite"></div>
+<details><summary>View the building recipe</summary><p>The same dimensions and materials define the exterior and its exposed interior. The sidebar shows each design once, grouped by the port shown. Counts include all three cities. The timber dock shed appears in both historic ports.</p><pre id="recipe"></pre></details>
+</article>
+</main>
+<footer><a href="tour.png">In-game controls</a><a href="play.md">Play guide</a><a href="building.md">Add a building</a><a href="results.md">Performance and tests</a></footer>
+<script>
+const patterns={
+  caravan: {"name":"Caravan house","width":48,"depth":45,"levels":[20,16],"bays":3,"wall":"stone","facing":"sand","roof":"terrace","frame":"oak","accent":"157672","ports":[8,0,0]},
+  loom: {"name":"Weaver's house","width":43,"depth":51,"levels":[24],"bays":3,"wall":"stone","facing":"cream","roof":"terrace","frame":"oak","accent":"a8452e","ports":[7,0,0]},
+  garden: {"name":"Courtyard house","width":45,"depth":41,"levels":[18,15],"bays":3,"wall":"stone","facing":"ochre","roof":"hip","rise":10,"cover":"clay","frame":"oak","accent":"25617e","ports":[7,0,0]},
+  guild: {"name":"Guild house","width":48,"depth":51,"levels":[21,18],"bays":3,"wall":"brick","facing":"brick","roof":"gable","rise":17,"cover":"slate","frame":"oak","accent":"32616d","ports":[0,8,0]},
+  inn: {"name":"Merchant inn","width":50,"depth":42,"levels":[20,16],"bays":3,"wall":"brick","facing":"cream","roof":"hip","rise":16,"cover":"clay","frame":"oak","accent":"344d64","ports":[0,7,0]},
+  town: {"name":"Town house","width":40,"depth":48,"levels":[19,16],"bays":3,"wall":"brick","facing":"rose","roof":"gable","rise":14,"cover":"clay","frame":"oak","accent":"3c6859","ports":[0,7,0]},
+  quay: {"name":"Dock shed","width":37,"depth":36,"levels":[21],"bays":3,"wall":"timber","facing":"plank","roof":"hip","rise":12,"cover":"clay","frame":"oak","accent":"6f4530","use":"storage","ports":[6,3,0]},
+  salt: {"name":"Salt store","width":39,"depth":38,"levels":[23],"bays":3,"wall":"timber","facing":"plank","roof":"gable","rise":13,"cover":"slate","frame":"oak","accent":"425f69","use":"storage","ports":[0,3,0]},
+  terrace: {"name":"Row house","width":47,"depth":47,"levels":[18,16],"bays":3,"wall":"brick","facing":"brick","roof":"flat","frame":"concrete","accent":"395660","ports":[0,0,3]},
+  apts: {"name":"Row house","width":48,"depth":49,"levels":[17,16,16],"bays":3,"wall":"concrete","facing":"white","roof":"flat","frame":"concrete","accent":"347277","ports":[0,0,3]},
+  freight: {"name":"Freight depot","width":86,"depth":64,"levels":[32],"bays":5,"wall":"concrete","facing":"cement","roof":"flat","frame":"steel","accent":"2a6473","use":"storage","ports":[0,0,2]},
+  foundry: {"name":"Machine works","width":86,"depth":63,"levels":[30],"bays":5,"wall":"brick","facing":"brick","roof":"gable","rise":15,"cover":"zinc","frame":"steel","accent":"1d6264","use":"storage","ports":[0,0,2]},
+  bond: {"name":"Bonded warehouse","width":88,"depth":63,"levels":[20,17],"bays":5,"wall":"brick","facing":"brick","roof":"hip","rise":12,"cover":"zinc","frame":"steel","accent":"2d5661","use":"storage","ports":[0,0,2]}
+};
+const $=s=>document.querySelector(s),slider=$('input');
+const stages=[...document.querySelectorAll('.tools button')],items=[];
+const ports=['Saffron Bay','Bellhaven','Port Azure'];
+let key='guild',stage='wall',port=1;
+function change(){
+ const {ports:counts,...plan}=patterns[key];
+ $('#title').textContent=plan.name;
+ $('#before').src=key+'-before.webp';$('#before').alt='Intact '+plan.name;
+ $('#after').src=$('#full').href=key+'-'+stage+'.webp';
+ $('#after').alt=plan.name+' after damage';
+ for(const b of stages){
+   const selected=b.dataset.id===stage;b.setAttribute('aria-pressed',String(selected));
+   if(selected)$('#right').textContent=b.textContent;
+ }
+ for(const item of items)item.btn.setAttribute('aria-pressed',String(item.key===key && item.port===port));
+ $('#info').textContent=[ports[port],plan.width+' × '+plan.depth+' map units',plan.levels.length+' floor'+(plan.levels.length===1?'':'s'),plan.wall+' walls',plan.frame+' frame',plan.roof+' roof'].join('    ·    ');
+ $('#recipe').textContent=JSON.stringify({[key]:plan},null,2);
+}
+for(let i=0;i<ports.length;i++){
+ const nav=document.createElement('nav'),head=document.createElement('h2');head.textContent=ports[i];nav.append(head);
+ for(const [id,p] of Object.entries(patterns)){
+   if(p.ports.findIndex(n=>n>0)!==i)continue;
+   const btn=document.createElement('button'),num=document.createElement('b');
+   num.textContent=p.ports.reduce((a,b)=>a+b,0);btn.append(p.name==='Row house'?p.name+' · '+p.levels.length+'F':p.name,num);
+   btn.onclick=()=>{key=id;port=i;change()};
+   nav.append(btn);items.push({btn,key:id,port:i});
+ }
+ $('aside').append(nav);
+}
+for(const b of stages)b.onclick=()=>{stage=b.dataset.id;change()};
+slider.oninput=()=>{
+ $('figure').style.setProperty('--cut',slider.value+'%');
+ $('#left').hidden=slider.value<10;$('#right').hidden=slider.value>81;
+};
+change();
+</script>
+</body>
+</html>

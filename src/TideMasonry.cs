@@ -29,10 +29,12 @@ internal partial class Battle
             if(n==Vector3.Zero)n=Vector3.Back;
             var across=Vector3.Up.Cross(n);
             float plane=n.X!=0?plan.X:plan.Z;
-            float edge=n.Z>0?8.2f:1.8f;
+            float edge=n.Z>0&&plan.Customs?8.2f:1.8f;
             var foot=local+n*(plane+edge-local.Dot(n))-Vector3.Up*local.Y;
             int seed=(int)(Abs(local.X)*47+local.Y*61);
-            for(int i=0;i<156;i++){
+            var design=plan.Design;
+            float factor=Min(1,plan.Radius/15);
+            for(int i=0;i<(int)(156*factor);i++){
                 int key=seed+i*23;
                 float u=Hash01(key),v=Hash01(key+1),w=Hash01(key+2);
                 var chip=src[i%src.Count];
@@ -44,14 +46,25 @@ internal partial class Battle
                 bool shard=chip.Material==1;
                 bool brick=!metal&&!timber&&!shard&&i%5<2;
                 bool block=!metal&&!timber&&!brick&&!shard&&i%9==4;
+                bool tile=false;
+                if(design!=null){
+                    tile=roof&&(design.Cover is "clay" or "slate")&&i%3!=2;
+                    metal=roof&&design.Cover=="zinc"&&i%3==0;
+                    timber=!metal&&!tile&&(chip.Material is 4 or 207||design.Wall=="timber"&&i%3!=0||
+                        design.Frame=="oak"&&i%5==1);
+                    brick=tile||!timber&&!shard&&!metal&&design.Wall=="brick"&&i%5<2;
+                    block=!metal&&!timber&&!brick&&!shard&&i%(design.Wall=="stone"?4:8)==0;
+                }
                 float radius=fast?.27f+.83f*w:brick?.64f+.53f*w:block?1.21f+1.18f*w:.47f+1.23f*w;
+                radius*=factor;
                 var from=chip.Position+new Vector3(2*u-1,v*2-1,w*2-1);
                 if(roof)from.Y=Min(from.Y,local.Y+6);
                 var delta=across*((v-.5f)*(fast?76:33))+n*(fast?15+w*32:2+w*w*16);
+                delta*=factor;
                 var end=foot+delta;
                 float restHeight=radius*(brick||block?.6f:.48f);
-                float stack=Max(0,1-(delta-n*4).Length()/15);
-                end.Y=restHeight+stack*stack*(late?5.1f:3.65f)*(.53f+u*.59f);
+                float stack=Max(0,1-(delta/factor-n*4).Length()/15);
+                end.Y=restHeight+stack*stack*factor*(late?5.1f:3.65f)*(.53f+u*.59f);
                 // Some roof fragments disappear back through the opening.
                 bool inward=roof&&(!fast&&i%3!=0)||!roof&&i%8==1;
                 if(inward){
@@ -75,9 +88,15 @@ internal partial class Battle
                 var basis=Yaw(spin+v*6.28f)*new Basis(Vector3.Back,roll);
                 var scale=metal?new Vector3(1.04f,.68f,.83f):timber?new Vector3(2.65f,.65f,.69f):
                     block?new Vector3(1.42f,.98f,1.17f):Vector3.One;
+                if(tile)scale=new Vector3(1,.41f,1.33f);
                 if(fast)scale*=.71f;
                 var color=metal?C("679086"):timber?C("815033"):brick?(u>.45f?C("ad5030"):C("cb8054")):
                     shard?C("698a92"):block?C("d6c3a0"):chip.Paint.Lerp(C("b89570"),.4f);
+                if(design!=null){
+                    if(tile)color=design.Cover=="slate"?C("54565a"):C("b45838");
+                    else if(metal)color=C("788a94");
+                    else if(!brick&&!timber&&!shard)color=design.Wall=="stone"?C("d9bd94"):C("b6aea2");
+                }
                 var pool=metal?sheets:timber||block||brick?blocks:splinters;
                 pool.Add(new(basis*Basis.FromScale(scale*radius),p),color.Darkened(w*.31f));
                 if(rest>0&&!inward){
@@ -192,13 +211,20 @@ internal partial class Battle
             // across subsequent hits even when different rows become visible.
             void Courses(Vector3 n,float plane,float half){
                 var along=Vector3.Up.Cross(n);
-                var center=n*(plane-2.2f)+Vector3.Up*(frame.Roof/2);
+                var design=frame.Design;
+                bool stone=design?.Wall=="stone";
+                float thick=design?.Thickness??2.2f;
+                float course=design?.Course??1.72f;
+                float unit=design?.Unit??4.32f;
+                var center=n*(plane-thick)+Vector3.Up*(frame.Roof/2);
                 Block(center,new Vector3(Abs(n.X)*1.5f+Abs(n.Z)*2*(half-1.3f),frame.Roof-3,
                     Abs(n.Z)*1.5f+Abs(n.X)*2*(half-1.3f)),mortar,2.25f);
-                for(int row=0;row<22;row++){
-                    float y=2.86f+1.72f*row;
-                    float size=row%4==3?2.43f:4.32f;
-                    for(int i=-22;i<=22;i++){
+                int rows=design==null?22:(int)Floor((frame.Roof-2)/course);
+                for(int row=0;row<rows;row++){
+                    float y=design==null?2.86f+1.72f*row:2+(row+.5f)*course;
+                    float size=row%4==3&&!stone?unit*.5625f:unit;
+                    int count=(int)Ceiling(half/size)+1;
+                    for(int i=-count;i<=count;i++){
                         float x=(i+.5f*(row%2))*size;
                         if(Abs(x)>half+.3f)continue;
                         int k=(row+1)*563+i*11;
@@ -209,14 +235,16 @@ internal partial class Battle
                         if(len<.23f)continue;
                         float cover=Min(.17f,Sdf(p,0)*-.37f);
                         p+=n*Min(.24f,cover+.26f*Hash01(k+1));
-                        var u=along*len;var v=Vector3.Up*.79f;
+                        var u=along*len;var v=Vector3.Up*(course*.5f-.07f);
                         var c=Hash01(k+2) switch{<.24f=>Tone("7f4734",Brick),<.49f=>Tone("c6764b",Brick),
                             <.69f=>Tone("9c5436",Brick),<.8f=>Tone("c3966c",Brick),_=>brick};
+                        if(stone)c=Hash01(k+2) switch{<.32f=>Tone("bf996c",Stone),
+                            <.72f=>limestone,_=>Tone("cfad88",Stone)};
                         // Stepped, chipped front edge and a deeper, dark return.
                         Vector3 Front(int j,float dx,float dy)=>p+u*dx+v*dy+n*(.75f+.51f*Hash01(k+j))
                             +along*((Hash01(k+j+1)-.5f)*.58f);
                         var a=Front(3,-1,-1);var b=Front(4,1,-1);var h=Front(5,1,1);var l=Front(6,-1,1);
-                        var inset=n*(2.32f+Hash01(k+9));
+                        var inset=n*(thick+.12f+Hash01(k+9));
                         void Side(Vector3 a,Vector3 b){
                             Raw(a,a-inset,b-inset,c);Raw(b-inset,b,a,c);
                         }
@@ -244,13 +272,13 @@ internal partial class Battle
                 for(int i=-2;i<=2;i++)
                     Block(new(i*9,46,0),new(1.1f,11,1.2f),oak,4);
             }
-            void Rafter(Vector3 start,Vector3 end,float width){
+            void Rafter(Vector3 start,Vector3 end,float width,Color? material=null){
                 var axis=(end-start).Normalized();
                 var u=axis.Cross(Vector3.Up).Normalized()*width;var v=u.Cross(axis);
                 for(int j=0;j<4;j++){
                     Point Sample(Vector3 p)=>new(p,default,Sdf(p,4));
                     Panel(Sample(start+u-v),Sample(start+u+v),Sample(end+u+v),Sample(end+u-v),
-                        frame.Axes*u.Normalized(),oak,4,false);
+                        frame.Axes*u.Normalized(),material??oak,4,false);
                     (u,v)=(v,-u);
                 }
             }

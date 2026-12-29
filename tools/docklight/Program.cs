@@ -145,7 +145,7 @@ class Program
     static void Save()
     {
         Directory.CreateDirectory("assets/dock");
-        using var file=File.Create(port==null?"assets/dock/quay.dat":$"assets/tide/{port}.dat");
+        using var file=File.Create(port==null?"assets/dock/quay.dat":Path.Combine(destination,port+".dat"));
         using var w=new BinaryWriter(port==null?file:new BrotliStream(file,CompressionLevel.Fastest));
         w.Write(0x51555932);
         void Layer(int x,int y,int start)
@@ -208,9 +208,11 @@ class Program
         }
     }
     static string port;
+    static string destination="assets/tide";
     static void Main(string[] args)
     {
         if(args.Length>0)port=int.Parse(args[0]).ToString();
+        if(args.Length>1)destination=args[1];
         ReadMesh();Allocate();Bake();
         Save();
     }
