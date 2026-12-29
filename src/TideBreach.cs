@@ -63,6 +63,11 @@ internal partial class Battle
             public readonly List<Vector3> Surface=new();
             public float Intact;
             public ArrayMesh Mesh;
+            public ArrayMesh Far;
+            public WallBatch Coarse;
+            public int CoarseFaces;
+            public bool Distant;
+            public ArrayMesh Display=>Distant?Far:Mesh;
             public int InteriorFaces,HitCount;
             // A small screen-space grid for isometric picking. The camera
             // pans and zooms without changing this projection.
@@ -95,6 +100,12 @@ internal partial class Battle
                 s.Rebuild=null;
             }
             var result=s.PendingWall;
+            if(result.Coarse!=null){
+                result.Far=new ArrayMesh();
+                result.Coarse.Upload(result.Far,stone);
+                result.Coarse=null;
+                if(!complete)return;
+            }
             while(result.Batches.TryDequeue(out var batch)){
                 batch.Upload(result.Mesh,stone);
                 if(result.Batches.Count==0&&automated&&!args.Contains("--benchmark"))
@@ -353,6 +364,7 @@ internal partial class Battle
                 else if(frame.Masonry)MasonryStructure();
                 else{Structure();TornFrames();}
                 result.IndexFaces();
+                Reduce(result);
                 result.Intact=Math.Clamp(remaining/Max(1,original),0,1);
                 return result;
             }

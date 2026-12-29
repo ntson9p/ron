@@ -326,6 +326,7 @@ internal partial class Battle
             if(FleetAction)AdvanceAir(dt);
         }
         void DrawScene(){
+            DrawRuins();
             var t=port.Clock;
             sea.SetShaderParameter("clock",t);stone.SetShaderParameter("clock",t);
             running.SetShaderParameter("clock",t);foam.SetShaderParameter("clock",t);
@@ -366,7 +367,7 @@ internal partial class Battle
             eye.CullMask=inspect?2u:1u;
             if(inspect){
                 if(selected<0)selected=0;
-                shade.Mesh=sample.Mesh=parts[Id].Node.Mesh;
+                shade.Mesh=sample.Mesh=port.Walls.TryGetValue(Id,out var hit)?hit.Mesh:parts[Id].Node.Mesh;
                 studyRotor.Visible=Id==9&&age!=2;
                 if(studyRotor.Visible)studyRotor.Mesh=parts[103].Node.Mesh;
                 var box=sample.GetAabb();var c=box.GetCenter();

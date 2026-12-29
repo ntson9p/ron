@@ -130,7 +130,7 @@ internal partial class Battle
             if(frame==8){
                 Test(port.Damage.Count==0,"city isolation");
                 Switch(2);Step(.1f);
-                Test(port.Damage.Count==1&&sites[3].Model.Mesh==port.Walls[TowerId].Mesh&&sites[4].Debris!=null,"breach and wreck persist after switching");
+                Test(port.Damage.Count==1&&sites[3].Model.Mesh==port.Walls[TowerId].Display&&sites[4].Debris!=null,"breach and wreck persist after switching");
                 Hotkey(Key.L);
                 Test(sites.Values.All(x=>x.Model.Visible&&x.Debris==null)&&Rate(3)>0,"restore city");
                 selected=101;PointClick(Sight(3),true);

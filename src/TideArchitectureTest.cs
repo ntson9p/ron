@@ -42,7 +42,9 @@ internal partial class Battle
             if(frame==59){
                 if(port.Walls.Count!=(args.Contains("--peace")?0:plots.Length))
                     throw new InvalidOperationException("Incomplete street test");
-                GD.Print($"Visible city, {port.Walls.Count} hits, {port.Walls.Values.Sum(w=>w.Surface.Count/3)} triangles on damaged buildings.");
+                int drawn=port.Walls.Values.Sum(w=>w.Distant?w.CoarseFaces:w.Surface.Count/3);
+                GD.Print($"Visible city, {port.Walls.Count} hits, drawing {drawn} of {port.Walls.Values.Sum(w=>w.Surface.Count/3)} triangles on damaged buildings.");
+                if(args.Contains("--snapshot"))Capture("street");
             }
         }
         void CheckPatterns(){
@@ -56,7 +58,15 @@ internal partial class Battle
                 int portId=age;
                 var keys=port.Walls.ToDictionary(x=>x.Key,x=>x.Value.Mesh);
                 Switch((age+1)%3);Switch(portId);
-                Require(keys.All(p=>sites[p.Key].Model.Mesh==p.Value),"restore after switching ports");
+                Require(keys.All(p=>port.Walls[p.Key].Mesh==p.Value&&sites[p.Key].Model.Mesh==port.Walls[p.Key].Display),"restore after switching ports");
+                if(!fullRuins){
+                    Require(port.Walls.Values.All(w=>w.Distant&&w.CoarseFaces>0&&w.CoarseFaces<w.Surface.Count/3),"overview geometry");
+                    int compact=port.Walls.Values.Sum(w=>w.CoarseFaces),total=port.Walls.Values.Sum(w=>w.Surface.Count/3);
+                    Require(compact<total*.6f,"overview reduction");
+                    GD.Print($"Overview {compact} / {total} faces");
+                    zoom=goal=5;DrawRuins();
+                    Require(keys.All(p=>sites[p.Key].Model.Mesh==p.Value),"close-up geometry");
+                }
                 Hotkey(Key.L);
                 Require(port.Breaches.Count==0&&plots.All(id=>sites[id].Undamaged==sites[id].Model.Mesh),"restore city");
                 GD.Print($"PASS {places[age]} retained and restored {plots.Length} different meshes");

@@ -275,7 +275,7 @@ internal partial class Battle
             foreach(var s in sites.Values){
                 if(!Localized(s))continue;
                 s.Undamaged??=s.Model.Mesh;
-                s.Model.Mesh=port.Walls.TryGetValue(s.Id,out var remnant)?remnant.Mesh:s.Undamaged;
+                s.Model.Mesh=port.Walls.TryGetValue(s.Id,out var remnant)?remnant.Display:s.Undamaged;
             }
             foreach(var r in port.Rounds)PlanDamage(sites[r.Id],r.Hit);
             foreach(var pair in port.Damage)Break(sites[pair.Key],pair.Value);

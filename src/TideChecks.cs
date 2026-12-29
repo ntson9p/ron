@@ -18,6 +18,7 @@ internal partial class Battle
         readonly List<double> timings=new();
         void InitRun(string[] options){
             args=options;
+            fullRuins=args.Contains("--full-ruins");
             bool breach=args.Any(x=>x is "--breach-view" or "--breach-film" or "--breach-check");
             automated=args.Any(x=>x is "--catalog" or "--check" or "--tour" or "--benchmark" or "--sortie" or "--flight-film" or "--flight-check" or "--bridge-check" or "--passage" or "--sea-film" or "--strike-view" or "--strike-film" or "--strike-check");
             automated|=breach||args.Any(x=>x is "--patterns-view" or "--patterns-film" or "--patterns-check");
