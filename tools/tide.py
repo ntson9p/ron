@@ -874,13 +874,17 @@ def shell_from_plan(p):
 def neighborhood(block):
     for key,p,x,z,a in catalog.plots(era,block):
         with parcel(p.name),at(x,z,0,radians(a)):
-            start=len(groups[-1][2])
             state=rng.getstate()
             rng.seed(f'{era}/{key}/{x}/{z}')
-            supports=shell_from_plan(p)
+            sections=[]
+            for plan,sx,sz,rotation in catalog.sections(key):
+                with at(sx,sz,0,radians(rotation)):
+                    start=len(groups[-1][2])
+                    supports=shell_from_plan(plan)
+                    count=len(groups[-1][2])-start
+                    sections.append(plan.describe(key,q.pose,30+len(parcels),count,supports))
             rng.setstate(state)
-            count=len(groups[-1][2])-start
-            blueprints.append(p.describe(key,q.pose,30+len(parcels),count,supports))
+            blueprints.append(dict(sections[0],wings=sections[1:]) if len(sections)>1 else sections[0])
 
 def quarters():
     if era==2:
@@ -1005,9 +1009,11 @@ def build_tide(age,destination=ROOT/'assets'/'tide'):
     with at(504,380/S,0,ANGLE):
         for section in ('inland','wharf'):
             for key,p,x,y,a in catalog.plots(age,section):
-                px,py,_=pt((x,y,0))
-                yaw=ANGLE+radians(a)
-                clearances.append((px,py,cos(yaw),sin(yaw),p.width/2,p.depth/2))
+                with at(x,y,0,radians(a)):
+                    for plan,u,v,r in catalog.sections(key):
+                        px,py,_=pt((u,v,0))
+                        yaw=ANGLE+radians(a+r)
+                        clearances.append((px,py,cos(yaw),sin(yaw),plan.width/2,plan.depth/2))
     band=[azure,paint('325589',2),paint('ae3426',2)][era]
     rng.seed(1528+age);groups.clear();parcels.clear();blueprints.clear()
     harbour()

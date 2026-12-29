@@ -13,6 +13,14 @@ internal partial class Battle
         Vector2 mark;
         readonly List<(int Era,string Key)> samples=new();
         readonly HashSet<string> checkedPatterns=new();
+        Vector2 WingMark(int id,FramePlan wing){
+            foreach(float z in new[]{.1f,.55f,-.55f})
+            foreach(float x in new[]{0f,-.55f,.55f}){
+                var at=Chart(wing.World(new(wing.X*x,wing.Roof+wing.Design.Rise*.6f,wing.Z*z)));
+                if(Aim(at,out var p)?.Id==id&&Plans[id].SectionAt(p).Origin==wing.Origin)return at;
+            }
+            throw new InvalidOperationException("Wing out of sight on "+sites[id].Name);
+        }
         Vector2 PlotMark(int id,bool roof=false){
             var f=Plans[id];
             float h=roof?f.Roof+.44f*f.Design.Rise:f.Roof*.53f;
@@ -80,7 +88,7 @@ internal partial class Battle
             Require(Armed&&plots[plotIndex]==trialId,"tour");
             var locals=site.Points.Select(plan.LocalPoint).ToArray();
             Require(locals.All(p=>p.IsFinite())&&locals.Min(v=>v.X)<=-plan.X&&locals.Max(v=>v.Z)>=plan.Z,"transform");
-            mark=PlotMark(trialId);
+            mark=plan.Wings==null?PlotMark(trialId):WingMark(trialId,plan);
             var aim=Aim(mark,out var old);
             Require(aim==site&&ToScreen(mark).DistanceTo(screen/2)<screen.Y*.5f,"target");
             PointClick(mark,true);
@@ -93,9 +101,17 @@ internal partial class Battle
             Require(after!=site||old.Z-now.Z>.25f,"hole has depth");
             Require(port.Breaches[^1].Chips?.Count is >0 and <=128,"material fragments");
             if(checkedPatterns.Add(plan.Design.Key)){
-                var other=PlotMark(trialId,true);
+                var other=plan.Wings==null?PlotMark(trialId,true):WingMark(trialId,plan.Wings[0]);
                 PointClick(other,true);FinishShot(14);
                 Require(port.Walls[trialId].HitCount==2&&port.Walls[trialId].Intact<rem.Intact,"second cut");
+                if(plan.Wings!=null){
+                    foreach(var wing in plan.Wings.Skip(1)){
+                        float prev=port.Walls[trialId].Intact;
+                        PointClick(WingMark(trialId,wing),true);FinishShot(14);
+                        Require(port.Walls[trialId].Intact<prev,"new wing damage");
+                    }
+                    Require(port.Walls[trialId].HitCount==plan.Wings.Length+1,"wings share a site");
+                }
             }
             trialCount++;
             GD.Print($"PASS {places[age]} plot {trialId} {plan.Design.Key} {rem.Intact:P1} retained");
@@ -109,6 +125,7 @@ internal partial class Battle
                     for(int e=0;e<3;e++){
                         Switch(e);
                         foreach(int id in plots){
+                            if(args.Contains("--assemblies")&&Plans[id].Wings==null)continue;
                             var key=Plans[id].Design.Key;
                             if(seen.Add(key))samples.Add((e,key));
                         }
@@ -137,7 +154,9 @@ internal partial class Battle
                 case 6:Capture(name+"-before");PointClick(mark,true);break;
                 case 10:FinishShot(.37f);break;
                 case 13:if(args.Contains("--effects"))Capture(name+"-impact");port.Clock+=14;break;
-                case 16:Capture(name+"-wall");PointClick(PlotMark(trialId,true),true);break;
+                case 16:
+                    Capture(name+"-wall");
+                    PointClick(Plans[trialId].Wings is { } w?WingMark(trialId,w[0]):PlotMark(trialId,true),true);break;
                 case 20:FinishShot(14);break;
                 case 23:Capture(name+"-roof");trialPhase=0;trialIndex++;break;
             }

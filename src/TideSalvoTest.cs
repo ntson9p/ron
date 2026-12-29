@@ -87,7 +87,7 @@ internal partial class Battle
             }
             if(frame==1){Switch(2,true);return;}
             if(frame==3){
-                Test(sites.Count==40,"40 separate modern targets");
+                Test(sites.Count==28+plots.Length,"all modern targets");
                 Test(parts[100].Node.Mesh.GetSurfaceCount()==2,"battleship turrets and launcher");
                 var start=port.Fleet[0];
                 PointClick(Chart(District(start.Pos,17)));

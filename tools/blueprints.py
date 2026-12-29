@@ -1,7 +1,7 @@
 """Shared authoring data for the sunlit mesh and the destructible frame.
 Lengths use city coordinates. Placements are [pattern, east, south, degrees].
 """
-from dataclasses import dataclass, asdict
+from dataclasses import dataclass, asdict, replace
 from math import isfinite
 import json
 from pathlib import Path
@@ -72,6 +72,21 @@ class Catalog:
             return obj
         data=json.loads(path.read_text(encoding="utf8"),object_pairs_hook=unique)
         self.patterns={k:Plan(**v) for k,v in data["patterns"].items()}
+        self.assemblies={}
+        for key,item in data.get("assemblies",{}).items():
+            if key in self.patterns or not 2<=len(item["parts"])<=8:
+                raise ValueError("invalid assembly "+key)
+            sections=[]
+            for part in item["parts"]:
+                opts=dict(part)
+                base=self.patterns[opts.pop("base")]
+                x,z,a=opts.pop("at")
+                if a not in (0,90,180,270) or not all(isfinite(t) and abs(t)<=170 for t in (x,z)):
+                    raise ValueError("invalid wing pose "+key)
+                plan=replace(base,name=item["name"],**opts)
+                sections.append((plan,x,z,a))
+            self._validate(key,sections)
+            self.assemblies[key]=sections
         self.districts=data["districts"]
         if set(self.districts)!=set(PORTS): raise ValueError("missing or unknown port")
         for port,places in self.districts.items():
@@ -79,14 +94,38 @@ class Catalog:
             used=set()
             for rows in places.values():
                 for key,x,z,a in rows:
-                    if key not in self.patterns: raise ValueError("unknown pattern "+key)
+                    if key not in self.patterns and key not in self.assemblies: raise ValueError("unknown pattern "+key)
                     if not all(isfinite(t) for t in (x,z,a)) or (x,z) in used:
                         raise ValueError(f"invalid or duplicate plot in {port} at {x}, {z}")
                     used.add((x,z))
 
+    @staticmethod
+    def _validate(key,sections):
+        # Quarter turns keep the local footprints axis aligned. Require
+        # connected edges, allowing a narrow seam between the two finishes.
+        graph=[set() for _ in sections]
+        rects=[]
+        for i,(p,x,z,a) in enumerate(sections):
+            w,d=(p.width,p.depth) if a%180==0 else (p.depth,p.width)
+            for j,(u,v,l,b) in enumerate(rects):
+                dx=abs(u-x)-(l+w)/2
+                dz=abs(v-z)-(b+d)/2
+                if max(dx,dz)<-.01: raise ValueError("overlapping wings "+key)
+                if max(dx,dz)<=1.5 and min(dx,dz)<=-6:
+                    graph[i].add(j)
+                    graph[j].add(i)
+            rects.append((x,z,w,d))
+        seen={0}
+        for _ in sections: seen.update(set.union(*(graph[i] for i in seen)))
+        if len(seen)!=len(sections):raise ValueError("disconnected wings "+key)
+
+    def sections(self,key):
+        if key in self.assemblies:return self.assemblies[key]
+        return [(self.patterns[key],0,0,0)]
+
     def plots(self, age, block):
         for key,x,z,a in self.districts[PORTS[age]][block]:
-            yield key,self.patterns[key],x,z,a
+            yield key,self.sections(key)[0][0],x,z,a
 
 if __name__=="__main__":
     catalog=Catalog()

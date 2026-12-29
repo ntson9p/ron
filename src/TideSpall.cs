@@ -65,7 +65,7 @@ internal partial class Battle
         }
         void DrawBreach(Scar hit,ref Vector4 flash){
             float t=port.Clock-hit.When;
-            var plan=Plans[hit.Shot.Id];
+            var plan=Plans[hit.Shot.Id].SectionAt(hit.Hit);
             var q=plan.LocalPoint(hit.Hit);
             var axis=plan.Out(q);
             bool roof=axis.Y>.5f;

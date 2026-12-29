@@ -22,6 +22,19 @@ internal partial class Battle
             public Vector3 World(Vector3 local)=>Origin+Axes*local;
             public float Roof=>Design?.Eaves??Lobby+Pitch*Floors;
             public bool Customs=>Masonry&&Design==null;
+            public int Start{get;init;}
+            public int End{get;init;}
+            public FramePlan[] Wings{get;init;}
+            public FramePlan SectionAt(Vector3 hit){
+                float Gap(FramePlan f){
+                    var p=f.LocalPoint(hit).Abs();
+                    var distance=p-new Vector3(f.X,f.Roof+(f.Design?.Rise??0),f.Z);
+                    return distance.Max(Vector3.Zero).LengthSquared();
+                }
+                var best=this;
+                if(Wings!=null)foreach(var wing in Wings)if(Gap(wing)<Gap(best))best=wing;
+                return best;
+            }
             public Vector3 Out(Vector3 p){
                 if(p.Y>=Roof-(Masonry?.45f:1))return Vector3.Up;
                 return Abs(p.X)-X>Abs(p.Z)-Z?Vector3.Right*Sign(p.X):Vector3.Back*Sign(p.Z);
@@ -118,8 +131,10 @@ internal partial class Battle
         // field lets one impact cross corners and cut several different layers.
         sealed partial class WallCut
         {
-            readonly FramePlan frame;
-            readonly Vector3[] strikes;
+            FramePlan frame;
+            readonly FramePlan root,impactSection;
+            readonly Vector3[] worldHits;
+            Vector3[] strikes;
             readonly Remnant result=new();
             readonly Random rng=new(124);
             WallBatch batch;
@@ -132,9 +147,9 @@ internal partial class Battle
                 }
             }
             public WallCut(FramePlan plan,Vector3[] hits){
-                frame=plan;strikes=hits.Select(plan.LocalPoint).ToArray();
+                root=plan;impactSection=plan.SectionAt(hits[^1]);worldHits=hits;
                 result.HitCount=hits.Length;
-                if(frame.Masonry)result.Chips=new(128);
+                if(plan.Masonry)result.Chips=new(128);
             }
             float Rand()=>rng.NextSingle();
             static Color Tone(string hex,int id)=>new(C(hex),id/255f);
@@ -334,12 +349,16 @@ internal partial class Battle
                     }
                 }
             }
-            public Remnant Build(Site s){
-                var p=Array.ConvertAll(s.Points,frame.LocalPoint);
+            void CutSection(Site s,FramePlan plan,Vector3[] p){
+                frame=plan;strikes=worldHits.Select(frame.LocalPoint).ToArray();
+                int end=frame.End==0?p.Length/4:frame.End;
+                for(int i=frame.Start*4;i<end*4;i++)p[i]=frame.LocalPoint(s.Points[i]);
+                cutoff=float.MaxValue;
                 if(frame.Customs)CheckSupports();
                 if(frame.Design!=null)CheckAttachments(p);
                 for(int i=0;i<s.Indices.Length;i+=3){
                     int a=s.Indices[i],b=s.Indices[i+1],c=s.Indices[i+2];
+                    if(a<frame.Start*4||a>=end*4)continue;
                     var material=s.Paint[a];
                     int k=(int)MathF.Round(material.A*255);
                     if(frame.Customs)cutoff=HeightLimit(p[a],p[b],p[c]);
@@ -363,6 +382,11 @@ internal partial class Battle
                 if(frame.Design!=null)BuildInterior(frame.Design);
                 else if(frame.Masonry)MasonryStructure();
                 else{Structure();TornFrames();}
+            }
+            public Remnant Build(Site s){
+                var p=new Vector3[s.Points.Length];
+                CutSection(s,root,p);
+                if(root.Wings!=null)foreach(var wing in root.Wings)CutSection(s,wing,p);
                 result.IndexFaces();
                 Reduce(result);
                 result.Intact=Math.Clamp(remaining/Max(1,original),0,1);

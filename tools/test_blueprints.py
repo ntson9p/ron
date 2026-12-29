@@ -65,7 +65,17 @@ class BuildingTests(unittest.TestCase):
         for age, port in enumerate(PORTS):
             for section in ("inland", "wharf"):
                 used.update(key for key, *_ in self.catalog.plots(age, section))
-        self.assertEqual(used, set(self.catalog.patterns))
+        self.assertEqual(used, set(self.catalog.patterns)|set(self.catalog.assemblies))
+
+    def test_compounds(self):
+        for key,parts in self.catalog.assemblies.items():
+            for plan,x,z,angle in parts:
+                self.assertTrue(model(plan)[0])
+        p=self.catalog.patterns["guild"]
+        for offset in (0,30,155):
+            with self.assertRaises(ValueError):
+                Catalog._validate("bad",[(p,0,0,0),(p,offset,0,0)])
+        Catalog._validate("bent",[(p,0,0,0),(p,50,0,90)])
 
 
 if __name__ == "__main__":

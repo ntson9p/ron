@@ -114,12 +114,15 @@ internal partial class Battle
                 Gunnery();
                 if(g.plotIndex>=0&&g.Armed&&g.zoom>2.7f&&g.tracking==0){
                     var id=g.plots[g.plotIndex];var site=g.sites[id];
-                    if(site.Bounds.GetCenter().DistanceTo(g.focus)<55){
+                    if(site.Bounds.Grow(12).HasPoint(g.focus)){
                         var spec=g.Plans[id].Design;
                         float y=g.stats?118:73;
                         FrameBox(13,y,244,94);
                         Text(site.Name,27,y+27,18,paper,true);
-                        Text($"{spec.Wall}  /  {spec.Frame}  /  {spec.Heights.Length} floor{(spec.Heights.Length==1?"":"s")}",27,y+50,13,jade);
+                        string description=g.Plans[id].Wings is { } wings?
+                            $"{wings.Length+1} sections  /  {spec.Wall}  /  {spec.Frame}":
+                            $"{spec.Wall}  /  {spec.Frame}  /  {spec.Heights.Length} floor{(spec.Heights.Length==1?"":"s")}";
+                        Text(description,27,y+50,13,jade);
                         string state=g.port.Walls.TryGetValue(id,out var remnant)?$"{remnant.HitCount} hit{(remnant.HitCount==1?"":"s")}":"Intact";
                         Text($"{state}      Y   Next   {g.plotIndex+1} / {g.plots.Length}",27,y+76,13,brass);
                     }

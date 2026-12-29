@@ -24,6 +24,7 @@ internal partial class Battle
             helm=false;tracking=0;pan=false;
             focus=site.Bounds.GetCenter()+Vector2.Down*3;
             float fit=Min(870/site.Bounds.Size.X,490/site.Bounds.Size.Y);
+            if(Plans[site.Id].Wings!=null)fit=Min(902/site.Bounds.Size.X,536/site.Bounds.Size.Y);
             zoom=goal=Math.Clamp(fit*(FleetAction?1.16f:1),3,8.5f);
             Notice($"{site.Name}    /    Right-click to fire");
         }
@@ -35,12 +36,12 @@ internal partial class Battle
             if(age==2)foreach(var (id,plan) in Profiles.All)Plans.Add(id,plan);
             if(reader.ReadUInt32()!=0x31444c42)throw new InvalidDataException("Missing BLD1 building catalog");
             using var json=JsonDocument.Parse(reader.ReadBytes(reader.ReadInt32()));
-            foreach(var spec in json.RootElement.EnumerateArray()){
+            FramePlan ReadSection(JsonElement spec,Site site,int first){
                 string Name(string key)=>spec.GetProperty(key).GetString();
                 float Value(string key)=>spec.GetProperty(key).GetSingle();
                 var id=spec.GetProperty("site").GetInt32();
                 var count=spec.GetProperty("faces").GetInt32();
-                if(!sites.TryGetValue(id,out var site)||site.Name!=Name("name")||site.Points.Length!=count*4)
+                if(site.Id!=id||site.Name!=Name("name")||count<=0||count>site.Points.Length/4-first)
                     throw new InvalidDataException($"Lot {id} does not match its baked plan. Rebuild this port.");
                 var origin=spec.GetProperty("origin");
                 var center=new Vector3(origin[0].GetSingle(),origin[1].GetSingle(),origin[2].GetSingle());
@@ -50,7 +51,7 @@ internal partial class Battle
                     var a=new Attachment(m[0].GetInt32(),m[1].GetInt32(),
                         new(m[2].GetSingle(),m[4].GetSingle(),m[3].GetSingle()),m[5].GetSingle());
                     if(a.First<0||a.End>count||a.End<=a.First)throw new InvalidDataException("Invalid roof support range");
-                    mounts.Add(a);
+                    mounts.Add(a with{First=a.First+first,End=a.End+first});
                 }
                 float w=Value("width"),d=Value("depth");
                 string wall=Name("wall");
@@ -62,8 +63,23 @@ internal partial class Battle
                 if(!center.IsFinite()||heights.Length==0||w<=0||d<=0||!float.IsFinite(design.Eaves))
                     throw new InvalidDataException("Invalid dimensions for "+site.Name);
                 float radius=Math.Clamp(Min(w,d)*.29f,9.8f,16.5f);
-                Plans.Add(id,new(center,Yaw(Value("angle")),w*.5f,d*.5f,2,heights[0],heights.Length,
-                    spec.GetProperty("bays").GetInt32(),radius,true,design));
+                return new FramePlan(center,Yaw(Value("angle")),w*.5f,d*.5f,2,heights[0],heights.Length,
+                    spec.GetProperty("bays").GetInt32(),radius,true,design){Start=first,End=first+count};
+            }
+            foreach(var spec in json.RootElement.EnumerateArray()){
+                var site=sites[spec.GetProperty("site").GetInt32()];
+                var main=ReadSection(spec,site,0);
+                int next=main.End;
+                if(spec.TryGetProperty("wings",out var wings)){
+                    var list=new List<FramePlan>();
+                    foreach(var part in wings.EnumerateArray()){
+                        var wing=ReadSection(part,site,next);
+                        list.Add(wing);next=wing.End;
+                    }
+                    main=main with{Wings=list.ToArray()};
+                }
+                if(next!=site.Points.Length/4)throw new InvalidDataException("Unassigned faces on "+site.Name);
+                Plans.Add(site.Id,main);
             }
             // Prefer clear street frontages in the first tour cycle. Test
             // using the same projection as the player's right click.
@@ -80,7 +96,8 @@ internal partial class Battle
             }
             plots=Plans.Where(p=>p.Value.Design!=null)
                 .GroupBy(p=>p.Value.Design.Key)
-                .OrderByDescending(g=>g.First().Value.Design.Storage&&g.First().Value.Design.Frame=="steel")
+                .OrderByDescending(g=>g.First().Value.Wings!=null)
+                .ThenByDescending(g=>g.First().Value.Design.Storage&&g.First().Value.Design.Frame=="steel")
                 .SelectMany(g=>g.OrderByDescending(Visibility).Select((item,rank)=>(item.Key,rank)))
                 .OrderBy(p=>p.rank).Select(p=>p.Key).ToArray();
             plotIndex=-1;

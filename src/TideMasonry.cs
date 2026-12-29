@@ -152,7 +152,7 @@ internal partial class Battle
                 if(dist>24*24||a.DistanceSquaredTo(b)<.09f)return;
                 for(int i=0;i<strikes.Length-1;i++)
                     if(p.DistanceSquaredTo(strikes[i])<dist)return;
-                var chip=new Chip(p,(int)Round(paint.A*255),new Color(paint,1));
+                var chip=new Chip(impactSection.LocalPoint(frame.World(p)),(int)Round(paint.A*255),new Color(paint,1));
                 chipCount++;
                 if(chipCount<=128)result.Chips.Add(chip);
                 else{

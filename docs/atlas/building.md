@@ -50,7 +50,7 @@ You can also use `Saffron` or `Bellhaven` as the port name. Run `python tools/co
 | thickness | Optional wall thickness, 1.6–4.2, default 2.4 |
 | unit, course | Optional masonry length 2–9 and row height 1–4. Omit or use 0 to choose defaults by material. |
 
-To reuse an existing design, add a placement to the appropriate `inland` or `wharf` array. Check the footprint, sight lines, trees, roads and water in the game. Validation rejects duplicate coordinates. It cannot guarantee clearance or visibility. The stock naval regression suite checks for exactly 40 sites in the modern layout, so update that expectation in [TideSalvoTest.cs](../../src/TideSalvoTest.cs) when changing the total. The building test discovers placements automatically.
+To reuse an existing design, add a placement to the appropriate `inland` or `wharf` array. Check the footprint, sight lines, trees, roads and water in the game. Validation rejects duplicate coordinates. It cannot guarantee clearance or visibility. The building test discovers placements automatically. See [building with wings](../arc/architecture.md) to combine designs in the newer release.
 
 ## Check your changes
 
