@@ -89,8 +89,17 @@ internal partial class Battle
                 if(inspect)plane=1900;
                 else if(tracking==2)plane-=ScreenPlane.Z.Dot(air.Jets[air.Lead].Pose.Origin-P(focus));
                 else if(tracking==1)plane-=DeckHeight/S;
-                else if(age==2&&zoom>2&&Chart(sites[TowerId].Center).DistanceTo(focus)<85)
-                    plane-=ScreenPlane.Z.Dot(sites[TowerId].Center-P(focus))+17;
+                else if(age==2&&zoom>2){
+                    float nearest=85;
+                    if(SelectedShip!=null)plane-=19/S;
+                    foreach(var id in Plans.Keys){
+                        var center=sites[id].Center;
+                        float distance=Chart(center).DistanceTo(focus);
+                        if(distance>=nearest)continue;
+                        nearest=distance;
+                        plane=1950-ScreenPlane.Z.Dot(center-P(focus))-17;
+                    }
+                }
                 else if(SelectedShip!=null)plane-=19/S;
                 depthMat.SetShaderParameter("plane",plane);
                 depthMat.SetShaderParameter("extent",eye.Size*(inspect?1.4f:tracking==2?.88f:tracking==1?1.55f:1.32f));

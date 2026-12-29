@@ -13,7 +13,7 @@ internal partial class Battle
     internal partial class Tide
     {
         readonly record struct Parcel(int Group,int Start,int Count,string Name);
-        readonly record struct Scar(Vector3 Hit,float When,Round Shot);
+        readonly record struct Scar(Vector3 Hit,float When,Round Shot,List<Chip> Chips=null);
         class Site
         {
             public int Id;
@@ -91,7 +91,7 @@ internal partial class Battle
             float z=float.NegativeInfinity;
             foreach(var s in sites.Values){
                 if(!s.Bounds.HasPoint(map)||port.Damage.ContainsKey(s.Id))continue;
-                var wall=s.Id==TowerId?port.Tower:null;
+                port.Walls.TryGetValue(s.Id,out var wall);
                 var ix=s.Indices;var p=s.Points;
                 List<int> faces=null;
                 if(wall!=null&&!wall.Tiles.TryGetValue(Remnant.Tile(map),out faces))continue;
@@ -272,17 +272,17 @@ internal partial class Battle
         }
         void RestoreDamage(){
             Array.Clear(released);UploadShade();
-            if(age==2){
-                var s=sites[TowerId];
+            foreach(var s in sites.Values){
+                if(!Localized(s))continue;
                 s.Undamaged??=s.Model.Mesh;
-                s.Model.Mesh=port.Tower?.Mesh??s.Undamaged;
+                s.Model.Mesh=port.Walls.TryGetValue(s.Id,out var remnant)?remnant.Mesh:s.Undamaged;
             }
             foreach(var r in port.Rounds)PlanDamage(sites[r.Id],r.Hit);
             foreach(var pair in port.Damage)Break(sites[pair.Key],pair.Value);
         }
         void RestoreCity(){
             port.Rounds.Clear();port.Damage.Clear();
-            port.Breaches.Clear();port.Tower=null;
+            port.Breaches.Clear();port.Walls.Clear();
             foreach(var ship in port.Fleet)ship.Reload=0;
             foreach(var s in sites.Values){
                 s.Cleared=false;

@@ -14,9 +14,8 @@ internal partial class Battle
         }
         // The same deterministic trajectories are sampled after returning to
         // the port. Heavy pieces drop first. Glass and grit rapidly lose speed.
-        void Eject(Vector3 at,Vector3 outward,float t,bool roof){
+        void Eject(FramePlan plan,Vector3 at,Vector3 outward,float t,bool roof){
             var side=Vector3.Up.Cross(outward);
-            var plan=TowerPlan;
             for(int i=0;i<118;i++){
                 int key=i*13+(int)at.Y;
                 float u=Hash01(key),v=Hash01(key+1),w=Hash01(key+2);
@@ -66,32 +65,34 @@ internal partial class Battle
         }
         void DrawBreach(Scar hit,ref Vector4 flash){
             float t=port.Clock-hit.When;
-            var plan=TowerPlan;
+            var plan=Plans[hit.Shot.Id];
             var q=plan.LocalPoint(hit.Hit);
             var axis=plan.Out(q);
             bool roof=axis.Y>.5f;
             var outward=roof?Vector3.Back:plan.Axes*axis;
             var side=Vector3.Up.Cross(outward);
-            Eject(hit.Hit,outward,t,roof);
+            if(plan.Masonry)EjectMasonry(plan,hit,t);
+            else Eject(plan,hit.Hit,outward,t,roof);
             if(t>=12)return;
             if(t<.96f){
                 Exhaust(hit.Shot,hit.Hit+Vector3.Up*10*t,hit.Shot.Duration,t);
                 float w=1.27f*Exp(-7*t)+.43f*(1-Ease(.11f,.89f,t));
                 if(w>flash.W)flash=new(hit.Hit.X,hit.Hit.Y,hit.Hit.Z,w);
             }
+            float size=plan.Radius/TowerPlan.Radius;
             var root=hit.Hit+ScreenPlane.Z*4;
             if(t<.49f){
-                Radiance(root,209,orange,Exp(-11*t));
-                Radiance(root,75,pearl,Exp(-8*t));
+                Radiance(root,209*size,orange,Exp(-11*t));
+                Radiance(root,75*size,pearl,Exp(-8*t));
             }
             for(int i=0;i<13;i++){
                 float a=t-i*.011f;
                 if(a<0||a>2.8f)continue;
                 float u=Hash01(i+5);
-                float r=(1-Exp(-8*a))*(12+8*u);
+                float r=(1-Exp(-8*a))*(12+8*u)*size;
                 var p=root+outward*(r*.8f)+side*(r*Sin(i*2.4f))+Vector3.Up*(r*.58f*Cos(2.4f*i)+a*(24+u*17))-Vector3.Right*(12*a);
                 float heat=(1.52f-.48f*u)*(1-Ease(.04f,.45f+.29f*u,a));
-                Puff(p,(41+u*17)*(1-Exp(-10*a))+a*14,i+a*.43f,i,heat,a,new(.39f,.327f,.28f,.86f*(1-Ease(.24f,2.8f,a))));
+                Puff(p,(41+u*17)*Sqrt(size)*(1-Exp(-10*a))+a*14,i+a*.43f,i,heat,a,new(.39f,.327f,.28f,.86f*(1-Ease(.24f,2.8f,a))));
             }
             if(t<.21f)return;
             float fade=1-Ease(3.6f,11.8f,t);
@@ -99,6 +100,7 @@ internal partial class Battle
                 float u=Hash01(i);
                 float lift=roof?0:plan.Lobby+Floor((q.Y-plan.Lobby)/plan.Pitch)*plan.Pitch-q.Y;
                 var seat=hit.Hit+side*((i-2)*7)+Vector3.Up*(roof?0:Max(2-q.Y,lift+(i%2==0?0:plan.Pitch)));
+                if(plan.Masonry)seat=hit.Hit+side*((i-2)*4.9f)+Vector3.Up*(roof?0:Max(2-q.Y,-11+3*(i%3)));
                 if(roof)seat+=outward*((u-.5f)*35);
                 else seat+=outward*(i%2==0?-5:1);
                 for(int j=0;j<5;j++){

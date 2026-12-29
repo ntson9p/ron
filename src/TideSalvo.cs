@@ -12,7 +12,7 @@ internal partial class Battle
     internal partial class Tide
     {
         readonly record struct Round(int Id,Vector3 Start,Vector3 Hit,float Born,float Duration);
-        Batch firelight,gas,motors,splinters,mist,slabs,fallenShadow;
+        Batch firelight,gas,motors,splinters,mist,slabs,fallenShadow,blocks,sheets;
         ShaderMaterial rubblePaint;
         const float ReloadTime=2.6f;
         string Ammunition=>age switch{0=>"Fire pot",1=>"Cannon",_=>"Cruise missile"};
@@ -117,16 +117,21 @@ internal partial class Battle
                         Text(s.Name,x,p.Y-36,13,paper,false,160);
                     }
                 }
-                FrameBox(532,H-55,151,41,g.Armed);
-                Text(g.age==2?"V    Battleship":"V    Warship",532,H-29,14,paper,false,151);
-                if(g.port.Damage.Count!=0||g.port.Breaches.Count!=0){
-                    FrameBox(687,H-55,140,41);
-                    Text("L    Restore city",687,H-29,14,brass,false,140);
-                }else if(g.age==2){
-                    FrameBox(687,H-55,140,41);
-                    Text("Z    Focus tower",687,H-29,14,jade,false,140);
+                foreach(var item in NavalButtons){
+                    if(!ShowNaval(item.Key))continue;
+                    FrameBox(item.X,H-55,item.Width,41,item.Key==Key.V&&g.Armed);
+                    Text(item.Key==Key.V&&g.age!=2?"V  Warship":item.Title,item.X,H-29,14,
+                        item.Key==Key.V?paper:item.Key==Key.L?brass:jade,false,item.Width);
                 }
             }
+            static readonly (Key Key,int X,int Width,string Title)[] NavalButtons=[
+                (Key.V,532,105,"V  Battleship"),(Key.Q,641,97,"Q  Customs"),
+                (Key.Z,742,79,"Z  Tower"),(Key.L,825,91,"L  Restore")];
+            bool ShowNaval(Key key)=>key switch{
+                Key.Q or Key.Z=>Game.age==2,
+                Key.L=>Game.port.Damage.Count!=0||Game.port.Breaches.Count!=0,
+                _=>true
+            };
         }
 
         void InitOrdnance(){
@@ -163,6 +168,14 @@ internal partial class Battle
             block.Box(-.36f,.49f,.25f,1.1f,.23f,.46f,C("7b7065"),-.12f);
             slabs=new(app,block.Mesh(rubblePaint),336,"Spalled concrete and bent trim");
             fallenShadow=new(app,Card(Mat("tide/contact"),true),480,"Debris contact");
+            var brick=new Shape();
+            brick.Box(0,0,0,2.4f,.96f,1.39f,Colors.White);
+            brick.Box(-.16f,.51f,0,1.97f,.12f,1.23f,C("e6d2b4"));
+            blocks=new(app,brick.Mesh(rubblePaint),540,"Brick and stone");
+            var roof=new Shape();
+            for(int side=-1;side<=1;side+=2)
+                roof.Box(1.11f*side,.32f,0,2.37f,.16f,2.62f,Colors.White,.28f*side);
+            sheets=new(app,roof.Mesh(rubblePaint),160,"Folded copper");
         }
         bool TryFire(Vector2 map){
             if(SelectedShip==null)return false;
@@ -204,15 +217,18 @@ internal partial class Battle
                 if(Localized(s)){
                     bool impactDue=port.Clock>=r.Born+r.Duration;
                     if(impactDue||!uploaded&&(s.Rebuild?.IsCompleted==true||s.PendingWall?.Batches.Count>0)){
-                        UploadTower(s,impactDue);uploaded=true;
+                        UploadWall(s,impactDue);uploaded=true;
                     }
                     if(!impactDue)continue;
                     port.Rounds.RemoveAt(i);
-                    port.Tower=s.PendingWall;s.PendingWall=null;
-                    port.Breaches.Add(new(r.Hit,r.Born+r.Duration,r));
-                    s.Model.Mesh=port.Tower.Mesh;
+                    var wall=port.Walls[s.Id]=s.PendingWall;s.PendingWall=null;
+                    port.Breaches.Add(new(r.Hit,r.Born+r.Duration,r,wall.Chips));
+                    wall.Chips=null;
+                    int stale=port.Breaches.Count-8;
+                    if(stale>=0)port.Breaches[stale]=port.Breaches[stale] with{Chips=null};
+                    s.Model.Mesh=wall.Mesh;
                     app.PlaySound(3,-5,.92f);app.PlaySound(2,-10,1.63f);
-                    Notice($"Finance tower    /    {port.Breaches.Count} hit{(port.Breaches.Count==1?"":"s")}    /    Still standing");
+                    Notice($"{s.Name}    /    {wall.HitCount} hit{(wall.HitCount==1?"":"s")}    /    Still standing");
                     continue;
                 }
                 if(!uploaded&&(s.Upload!=null||s.Cutting?.IsCompleted==true)){
@@ -386,7 +402,7 @@ internal partial class Battle
                 var wound=port.Breaches[i];
                 if(i>=port.Breaches.Count-7||port.Clock-wound.When<13)DrawBreach(wound,ref flash);
             }
-            slabs.Flush();fallenShadow.Flush();
+            slabs.Flush();fallenShadow.Flush();blocks.Flush();sheets.Flush();
             stone.SetShaderParameter("blast_light",flash);
             sea.SetShaderParameter("blast_light",flash);
             gas.Flush();firelight.Flush();motors.Flush();mist.Flush();splinters.Flush();

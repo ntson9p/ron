@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Farwater · Customs house</title>
+<style>
+*{box-sizing:border-box}
+:root{color-scheme:dark;--ink:#0b191e;--paper:#f2ead7;--sea:#9bd4ce;--gold:#ebc17b;--rule:#30474d}
+body{margin:0 auto;padding:22px 3.6vw 26px;max-width:1820px;background:var(--ink);color:var(--paper);font:15px/1.46 'Segoe UI',sans-serif}
+header,.line,footer,aside,nav{display:flex;gap:12px;flex-wrap:wrap;justify-content:space-between;align-items:center}
+header{margin-bottom:17px}h1{font:normal 34px Georgia,serif;margin:2px 0}
+small,h2{font:600 11px 'Segoe UI',sans-serif;letter-spacing:.21em;color:var(--gold);text-transform:uppercase}
+a{color:var(--sea);text-decoration:none}a:hover{color:white}
+header a{border:1px solid #907047;padding:11px 18px;color:var(--gold)}
+main{display:grid;grid-template-columns:minmax(0,1fr) 224px;gap:22px;align-items:start}
+figure{position:relative;overflow:hidden;aspect-ratio:16/9;margin:0;background:#091318;--cut:31%}
+img,input{position:absolute;inset:0;width:100%;height:100%;display:block}
+#original{clip-path:inset(0 calc(100% - var(--cut)) 0 0)}
+i{position:absolute;top:0;bottom:0;left:var(--cut);width:2px;background:#ffe5ac;pointer-events:none;box-shadow:0 0 4px #0008}
+i:before{content:"↔";position:absolute;top:47%;left:-18px;border:1px solid var(--gold);background:var(--ink);border-radius:50%;color:var(--gold);font:normal 22px/36px Georgia;text-align:center;width:36px}
+input{margin:0;cursor:ew-resize;opacity:0;touch-action:none}
+figure:focus-within{outline:2px solid var(--gold)}
+figure span{position:absolute;top:12px;background:#0a1720da;padding:5px 12px;text-transform:uppercase;font-size:11px;letter-spacing:.13em;font-weight:600}
+#left{left:12px}#right{right:12px}
+.line{color:#a6c0c4;margin:10px 0 16px;font-size:14px}
+aside,nav{gap:3px;display:block}h2{margin:2px 0 10px}
+button{background:none;width:100%;border:none;border-left:2px solid transparent;color:#d6e3de;text-align:left;cursor:pointer;padding:9px 10px;font:500 15px 'Segoe UI',sans-serif}
+button b{display:inline-block;min-width:33px;color:#73989d;font:12px/1.5 Consolas,monospace}
+button:hover{background:#192c33}button[aria-pressed=true]{background:#224148;color:#ffdfab;border-color:var(--gold)}
+button[aria-pressed=true] b {color:var(--gold)}
+nav+nav{margin:15px 0;border-top:1px solid var(--rule);padding-top:14px}
+p{font:normal 20px/1.45 Georgia,serif;margin:0;max-width:920px}
+footer{border-top:1px solid var(--rule);margin:18px 0 0;padding-top:16px;font-size:14px}
+@media(max-width:1050px){main{display:block}aside{margin-top:22px}button{padding:8px 10px;width:auto}button b{display:none}}
+@media(max-width:600px){body{padding:14px}h1{font-size:26px}p{font-size:17px}header a{padding:7px 11px}button{font-size:14px}figure span{font-size:9px}}
+</style>
+</head>
+<body>
+<header>
+<div><small>Farwater &nbsp; / &nbsp; Port Azure</small><h1>Customs house</h1></div>
+<a href="kiln.mp4">▶ &nbsp; Watch three strikes</a>
+</header>
+<main>
+<section>
+<figure>
+<img id="damaged" src="after.png" alt="The damaged portico">
+<img id="original" src="before.png" alt="The intact Customs house">
+<i></i><span id="left">Before</span><span id="right">One hit</span>
+<input type="range" value="31" min="0" max="100" aria-label="Amount of the earlier view to show">
+</figure>
+<div class="line"><span>Drag the divider or use the arrow keys.</span><a id="full" href="after.png">Open full size ↗</a></div>
+<p id="caption" aria-live="polite"></p>
+</section>
+<aside>
+<nav aria-label="Sequence"><h2>Three strikes</h2></nav>
+<nav aria-label="Other tests"><h2>Separate tests</h2></nav>
+</aside>
+</main>
+<footer><a href="aim.png">Where to aim</a><a href="both.png">Both damaged buildings</a><a href="play.md">Game controls</a><a href="results.md">Method and measurements</a></footer>
+<script>
+const views=[
+ ['strike','First impact','The first missile strikes the canopy just above the entrance.'],
+ ['fall','Falling debris','Fragments break away from the portico. The columns on the far side remain standing.'],
+ ['fire','Local fire','The fire is concentrated around the opening as the initial dust cloud disperses.'],
+ ['after','One hit','The breach exposes staggered brick courses under the pale finish. Rubble collects on the pavement below.'],
+ ['second','Side impact','The second missile hits the left wall. The front of the building still carries the first opening.'],
+ ['pair','Two hits','The first two shots remove parts of the front and side walls. The neighboring buildings are untouched.'],
+ ['roof','Roof impact','A third missile tears through the sloping copper roof.'],
+ ['three','Three hits','Broken rafters are visible through the hole in the roof. Both wall openings remain after the smoke clears.'],
+ ['repeat','Same spot twice','Compare the first hit with a second missile fired at the same screen position. The next impact is inside the opening.'],
+ ['corner','Corner','One hit near the corner cuts through two adjoining walls.'],
+ ['cupola','Cupola','A shot through the supports removes the cupola and exposes the roof timbers. The portico remains intact.']
+];
+const get=s=>document.querySelector(s),slider=get('input');
+const buttons=views.map(([file,name,caption],i)=>{
+ const b=document.createElement('button'),n=document.createElement('b');
+ n.textContent=String(i+1).padStart(2,'0'); b.append(n,name);
+ b.onclick=()=>{
+   const repeat=file==='repeat';
+   get('#original').src=repeat?'after.png':'before.png';
+   get('#original').alt=repeat?'After the first hit':'Intact Customs house';
+   get('#left').textContent=repeat?'One hit':'Before';
+   get('#right').textContent=repeat?'Same spot twice':name;
+   get('#damaged').src=get('#full').href=file+'.png';
+   get('#damaged').alt=get('#caption').textContent=caption;
+   buttons.forEach(el=>el.setAttribute('aria-pressed',String(el===b)));
+ };
+ document.querySelectorAll('nav')[i<8?0:1].append(b);return b;
+});
+slider.oninput=()=>{
+ get('figure').style.setProperty('--cut',slider.value+'%');
+ get('#left').hidden=slider.value<12;get('#right').hidden=slider.value>79;
+};
+buttons[3].click();
+</script>
+</body>
+</html>

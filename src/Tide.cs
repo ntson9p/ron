@@ -49,7 +49,7 @@ internal partial class Battle
             public readonly List<Ship> Fleet=new();
             public readonly Dictionary<int,Scar> Damage=new();
             public readonly List<Scar> Breaches=new();
-            public Remnant Tower;
+            public readonly Dictionary<int,Remnant> Walls=new();
             public readonly List<Round> Rounds=new();
         }
         readonly City[] cities=[new(),new(),new()];
@@ -159,7 +159,8 @@ internal partial class Battle
                     DivideBlock(reader,id,faces,parcels);
                     continue;
                 }
-                var mesh=ReadShell(reader,faces,id<100?stone:running,ref triangles);
+                var mesh=ReadShell(reader,faces,id<100?stone:running,ref triangles,
+                    i==2&&id==CustomsId?CustomsPaint:null);
                 if(id==100&&age==2){name="Missile battleship";Refit(mesh);}
                 var node=Put(mesh,name);
                 if(id is 6 or 7 or 8 or 9 or 12 or 14 or 16 or 0 or 11)node.Layers=5;
@@ -198,7 +199,7 @@ internal partial class Battle
         }
         void Notice(string msg){note=msg;noteTime=2.25f;}
         float Rate(int i)=>port.Damage.ContainsKey(i)?0:port.Tier[i]*(i==0?1.5f:.63f)*
-            (i==TowerId&&port.Tower!=null?port.Tower.Intact:1);
+            (port.Walls.TryGetValue(i,out var wall)?wall.Intact:1);
         void Improve(){
             if(selected<0||selected>=13)return;
             if(port.Damage.ContainsKey(selected)){Notice("Building destroyed    /    L to restore city");return;}

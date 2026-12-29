@@ -101,12 +101,14 @@ internal partial class Battle
                     }
                     break;
                 case Key.L:RestoreCity();break;
+                case Key.Q:
                 case Key.Z:
                     if(age==2){
                         if(!Armed)selected=100;
                         helm=false;tracking=0;pan=false;
-                        focus=Chart(sites[TowerId].Center);
-                        zoom=goal=FleetAction?3.86f:3.32f;
+                        var house=key==Key.Q;
+                        focus=Chart(house?Plans[CustomsId].World(new(0,31,5)):sites[TowerId].Center);
+                        zoom=goal=house?(FleetAction?5.39f:4.64f):(FleetAction?3.86f:3.32f);
                         Notice("Right-click a wall or roof to fire");
                     }
                     break;

@@ -11,21 +11,31 @@ internal partial class Battle
 {
     internal partial class Tide
     {
-        const int TowerId=3;
-        bool Localized(Site s)=>age==2&&s.Id==TowerId;
+        const int TowerId=3,CustomsId=6;
+        bool Localized(Site s)=>age==2&&Plans.ContainsKey(s.Id);
 
         // The outer mesh remains the authored one. This profile describes
         // only the floor plan inside the cladding, in the district's axes.
-        readonly record struct FramePlan(Vector3 Origin,Basis Axes,float X,float Z,float Lobby,float Pitch,int Floors,int Bays){
+        readonly record struct FramePlan(Vector3 Origin,Basis Axes,float X,float Z,float Lobby,float Pitch,int Floors,int Bays,
+            float Radius,bool Masonry=false){
             public Vector3 LocalPoint(Vector3 world)=>Axes.Transposed()*(world-Origin);
             public Vector3 World(Vector3 local)=>Origin+Axes*local;
             public float Roof=>Lobby+Pitch*Floors;
             public Vector3 Out(Vector3 p){
-                if(p.Y>=Roof-1)return Vector3.Up;
+                if(p.Y>=Roof-(Masonry?.45f:1))return Vector3.Up;
                 return Abs(p.X)-X>Abs(p.Z)-Z?Vector3.Right*Sign(p.X):Vector3.Back*Sign(p.Z);
             }
         }
-        static FramePlan TowerPlan=>new(District(anchors[TowerId]),Yaw(-.71f),38.5f,40.5f,19,13.5f,8,7);
+        // Construct lazily. Static fields in other parts of Tide initialize in
+        // unspecified order, including the district axes and building anchors.
+        static class Profiles{
+            public static readonly Dictionary<int,FramePlan> All=new(){
+                [TowerId]=new(District(anchors[TowerId]),Yaw(-.71f),38.5f,40.5f,19,13.5f,8,7,28),
+                [CustomsId]=new(District(anchors[CustomsId]),Yaw(-.71f),44,28.5f,2,19.5f,2,5,17,true)
+            };
+        }
+        static Dictionary<int,FramePlan> Plans=>Profiles.All;
+        static FramePlan TowerPlan=>Plans[TowerId];
         sealed class WallBatch{
             public readonly List<Vector3> P=new(),N=new();
             public readonly List<Vector2> Uv=new(),Soot=new();
@@ -45,12 +55,14 @@ internal partial class Battle
                 mesh.SurfaceSetMaterial(mesh.GetSurfaceCount()-1,paint);
             }
         }
+        readonly record struct Chip(Vector3 Position,int Material,Color Paint);
         sealed class Remnant{
+            public List<Chip> Chips;
             public readonly Queue<WallBatch> Batches=new();
             public readonly List<Vector3> Surface=new();
             public float Intact;
             public ArrayMesh Mesh;
-            public int InteriorFaces;
+            public int InteriorFaces,HitCount;
             // A small screen-space grid for isometric picking. The camera
             // pans and zooms without changing this projection.
             public readonly Dictionary<Vector2I,List<int>> Tiles=new();
@@ -69,13 +81,13 @@ internal partial class Battle
         }
         void PlanDamage(Site s,Vector3 point){
             if(!Localized(s)){ScheduleCut(s);return;}
-            var hits=port.Breaches.Select(x=>x.Hit).Append(point).ToArray();
-            var profile=TowerPlan;
+            var hits=port.Breaches.Where(x=>x.Shot.Id==s.Id).Select(x=>x.Hit).Append(point).ToArray();
+            var profile=Plans[s.Id];
             // Recut the unmodified source against the union of all holes.
             // Repeated impacts never retessellate an already cut surface.
             s.Rebuild=Task.Run(()=>new WallCut(profile,hits).Build(s));
         }
-        void UploadTower(Site s,bool complete){
+        void UploadWall(Site s,bool complete){
             if(s.Rebuild!=null){
                 s.PendingWall=s.Rebuild.GetAwaiter().GetResult();
                 s.PendingWall.Mesh=new ArrayMesh();
@@ -85,14 +97,14 @@ internal partial class Battle
             while(result.Batches.TryDequeue(out var batch)){
                 batch.Upload(result.Mesh,stone);
                 if(result.Batches.Count==0&&automated&&!args.Contains("--benchmark"))
-                    GD.Print($"Tower ready at frame {frame}, {result.Surface.Count/3} triangles, {result.Mesh.GetSurfaceCount()} uploads, retained {result.Intact:P1}");
+                    GD.Print($"{s.Name} ready at frame {frame}, {result.Surface.Count/3} triangles, {result.Mesh.GetSurfaceCount()} uploads, retained {result.Intact:P1}");
                 if(!complete)break;
             }
         }
 
         // Solid sections are more resistant than glass. A signed distance
         // field lets one impact cross corners and cut several different layers.
-        sealed class WallCut
+        sealed partial class WallCut
         {
             readonly FramePlan frame;
             readonly Vector3[] strikes;
@@ -109,6 +121,8 @@ internal partial class Battle
             }
             public WallCut(FramePlan plan,Vector3[] hits){
                 frame=plan;strikes=hits.Select(plan.LocalPoint).ToArray();
+                result.HitCount=hits.Length;
+                if(frame.Masonry)result.Chips=new(128);
             }
             float Rand()=>rng.NextSingle();
             static Color Tone(string hex,int id)=>new(C(hex),id/255f);
@@ -120,16 +134,25 @@ internal partial class Battle
                 foreach(var hit in strikes){
                     var d=p-hit;
                     d.Y*=hit.Y>=frame.Roof-1?.96f:1.26f;
-                    dist=Min(dist,d.Length());
+                    float radius=d.Length();
+                    if(frame.Masonry&&radius<28){
+                        // Facade breaks run farther along bed joints. Impact
+                        // on the colonnade can also shear a shaft below it.
+                        float stretch=Abs(d.Y)*.13f-Abs(d.X-d.Z)*.09f;
+                        radius+=stretch+1.14f*Sin(1.79f*Floor(p.Y/1.72f)+p.X*.24f+p.Z*.18f);
+                        if(hit.Z>30&&p.Z>33&&p.Y<hit.Y&&p.Y>4)
+                            radius-=3.45f*Max(0,1-Abs(d.X)/6);
+                    }
+                    dist=Min(dist,radius);
                 }
-                if(dist>53)return dist-28+strength;
+                if(dist>frame.Radius+25)return Min(cutoff-p.Y,dist-frame.Radius+strength);
                 // World-locked, multiscale irregularity keeps both sides of
                 // a shared edge coincident and gives concrete a chipped lip.
                 float rough=2.86f*Sin(.273f*p.X+.23f*p.Y+.21f*p.Z)
                     +1.76f*Cos(.31f*p.X-.51f*p.Y+.19f*p.Z)
                     +1.16f*Sin(1.48f*p.X+.62f*p.Y-1.15f*p.Z)
                     +.78f*Cos(2.44f*p.Z-.85f*p.X+1.78f*p.Y);
-                return dist-28+strength+rough;
+                return Min(cutoff-p.Y,dist-frame.Radius+strength+rough*(frame.Masonry?.72f:1));
             }
             void Triangle(Point a,Point b,Point c,Vector3 normal,Color tint,bool outer){
                 float area=(a.P-b.P).Cross(c.P-b.P).Length();
@@ -208,6 +231,7 @@ internal partial class Battle
                 if((b.Distance>0)==(a.Distance>0))(a,c,b)=(c,b,a);
                 else if((c.Distance>0)==(a.Distance>0))(a,b,c)=(b,c,a);
                 var u=a.EdgeTo(b);var v=a.EdgeTo(c);
+                if(frame.Masonry&&(outer||strikes.Length>1))SampleChip(u.P,v.P,col);
                 if(a.Distance>0)Triangle(a,u,v,normal,col,outer);
                 else{Triangle(u,b,c,normal,col,outer);Triangle(c,v,u,normal,col,outer);}
                 // Return the broken edges into the wall, with exposed aggregate
@@ -216,9 +240,13 @@ internal partial class Battle
                 var inset=frame.Axes.Transposed()*normal*thickness;
                 var x=u.P;var y=v.P;
                 var tint=strength<0?Tone("486366",Edge):mineral;
+                if(frame.Masonry&&strength>=0){
+                    int k=(int)Round(col.A*255);
+                    tint=k switch{2 or 20=>copper,4 or Timber=>oak,5 or Brick=>brick,_=>limestone};
+                }
                 var tipA=x-inset;var tipB=y-inset*(.23f+1.23f*Rand());
                 Raw(x,y,tipB,tint);Raw(x,tipB,tipA,tint);
-                if(strength>=0&&Rand()<.048f&&x.DistanceTo(y)>.58f){
+                if(!frame.Masonry&&strength>=0&&Rand()<.048f&&x.DistanceTo(y)>.58f){
                     var q=x-inset*.45f;
                     var tip=q+new Vector3(3*Rand()-1.5f,-2-Rand()*6,3*Rand()-1.5f);
                     Bar(q,tip,.17f,rust);
@@ -295,11 +323,13 @@ internal partial class Battle
             }
             public Remnant Build(Site s){
                 var p=Array.ConvertAll(s.Points,frame.LocalPoint);
+                if(frame.Masonry)CheckSupports();
                 for(int i=0;i<s.Indices.Length;i+=3){
                     int a=s.Indices[i],b=s.Indices[i+1],c=s.Indices[i+2];
                     var material=s.Paint[a];
                     int k=(int)MathF.Round(material.A*255);
-                    float resistance=k==1?-4:k==10?1:0;
+                    if(frame.Masonry)cutoff=HeightLimit(p[a],p[b],p[c]);
+                    float resistance=frame.Masonry?CustomsStrength(k,p[a],p[b],p[c]):k==1?-4:k==10?1:0;
                     original+=(p[b]-p[a]).Cross(p[c]-p[a]).Length();
                     if(i+5<s.Indices.Length&&a==s.Indices[i+3]&&c==s.Indices[i+4]){
                         int d=s.Indices[i+5];
@@ -313,8 +343,9 @@ internal partial class Battle
                     }
                     Cut(p[a],p[b],p[c],s.Normals[a],material,resistance,s.Uv[a],s.Uv[b],s.Uv[c],true);
                 }
-                Structure();
-                TornFrames();
+                cutoff=float.MaxValue;
+                if(frame.Masonry)MasonryStructure();
+                else{Structure();TornFrames();}
                 result.IndexFaces();
                 result.Intact=Math.Clamp(remaining/Max(1,original),0,1);
                 return result;

@@ -124,6 +124,25 @@ void fragment(){
         float mosaic=noise_at(floor(uv*.65));
         surf*=.97+mosaic*.44;
         glow=vec3(.227,.348,.425)*shine;
+    }else if(k==20.){
+        // Oxidized standing-seam copper. Lines follow the fall of each hip.
+        float across=abs(dot(local_n.xz,vec2(.758362,-.651834)))>.22?grid.y:grid.x;
+        float down=grid.x+grid.y-across;
+        float strip=across/4.8;
+        float seam=fract(strip);
+        float sheet=noise_at(vec2(floor(strip),3.));
+        float streak=noise_at(vec2(across*1.65,down*.12));
+        paint=mix(paint,vec3(.127,.244,.212),.49);
+        surf*=.78+.17*sheet+.24*streak+.16*mark;
+        surf*=1.-.42*(1.-smoothstep(.0,.064,seam));
+        surf+=vec3(.26)*(1.-smoothstep(.0,.04,abs(seam-.936)));
+        glow+=vec3(.082,.113,.093)*shine*baked.r;
+    }else if(k==21.){
+        vec2 course=uv/vec2(7.8,3.33);
+        course.x+=.5*mod(floor(course.y),2.);
+        vec2 mortar=abs(fract(course)-.5);
+        float joint=smoothstep(.46,.5,max(mortar.x,mortar.y));
+        surf=vec3(.92+.15*noise_at(floor(course))-.17*joint+.10*stain);
     }else if(k==17.){
         vec3 stalk=tile(vec2(0.,0.),grid/vec2(87.,52.));
         surf*=.62+.84*stalk.g+.29*mark+.18*speck;
@@ -152,9 +171,15 @@ void fragment(){
             if(k==204.)color+=vec3(.084,.067,.038)*smoothstep(.21,.47,grit);
         }else{
             float soot=smoothstep(.05,.67,burn+burn*(crust*.82+grit*.57));
+            if(k==21.||k==20.)soot*=.64+.39*grit+.19*crust;
             vec3 cinder=vec3(.066,.053,.047)+vec3(.084,.079,.072)*(grit+.42*crust+lit);
             color=mix(color,cinder+color*.14,soot*.94);
             color+=vec3(.17,.09,.028)*smoothstep(.68,.95,burn)*max(.0,grit);
+            if(k==21.&&burn>.02){
+                float crack=abs(sin(uv.x*.39+uv.y*.27+1.34*sin(uv.y*.41+uv.x*.12)+.8*crust+.51*grit));
+                color*=1.-.62*(1.-smoothstep(.004,.10,crack))*smoothstep(.12,.55,burn);
+                color*=1.-.35*smoothstep(.21,.78,burn)*(.83+crust+grit);
+            }
             if(k==1.&&burn>.015){
                 // Hairline cracks run out into the surviving glass.
                 vec2 pane=uv*vec2(.175,.112);

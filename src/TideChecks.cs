@@ -37,7 +37,10 @@ internal partial class Battle
             frame++;
             dt=1/30f;
             if(args.Contains("--breach-view")||args.Contains("--breach-film")){BreachView(args.Contains("--breach-film"));return;}
-            if(args.Contains("--breach-check")){BreachChecks();return;}
+            if(args.Contains("--breach-check")){
+                if(args.Contains("--customs"))CustomsChecks();else BreachChecks();
+                return;
+            }
             if(args.Contains("--strike-view")||args.Contains("--strike-film")){SalvoFilm(args.Contains("--strike-film"));return;}
             if(args.Contains("--strike-check")){SalvoTest();return;}
             if(args.Contains("--bridge-check")){BridgeTest();return;}
@@ -47,18 +50,29 @@ internal partial class Battle
             if(args.Contains("--flight-check")){AirTest();return;}
             if(args.Contains("--benchmark")){
                 bool harbor=args.Contains("--bombard")||args.Contains("--peace");
-                if(args.Contains("--tower")){
+                bool paired=args.Contains("--paired");
+                bool house=paired||args.Contains("--customs");
+                if(house||args.Contains("--tower")){
                     harbor=true;
-                    if(frame==1){Switch(2);Hotkey(Key.Z);mouse=ToScreen(StrikeMark(0));}
+                    if(frame==1){
+                        Switch(2);Hotkey(house?Key.Q:Key.Z);
+                        if(paired)PairView();
+                        mouse=ToScreen(house?CustomsMark(0):StrikeMark(0));
+                    }
                     if(frame is 65 or 202 or 338){
                         int mark=frame==65?0:frame==202?1:2;
-                        mouse=ToScreen(StrikeMark(mark));
-                        if(!args.Contains("--peace"))TowerShot(mark);
+                        mouse=ToScreen(house?CustomsMark(mark):StrikeMark(mark));
+                        if(!args.Contains("--peace")){
+                            if(house)CustomsShot(mark);else TowerShot(mark);
+                            if(paired){
+                                selected=104;TowerShot(mark);selected=100;
+                            }
+                        }
                     }
-                    if(frame==508&&!args.Contains("--peace")&&port.Breaches.Count!=3)
-                        throw new InvalidOperationException("Incomplete tower benchmark");
+                    if(frame==508&&!args.Contains("--peace")&&port.Breaches.Count!=(paired?6:3))
+                        throw new InvalidOperationException("Incomplete breach benchmark");
                 }
-                if(harbor&&frame==1&&!args.Contains("--tower")){Switch(2);hidden=true;selected=100;}
+                if(harbor&&frame==1&&!house&&!args.Contains("--tower")){Switch(2);hidden=true;selected=100;}
                 if(args.Contains("--bombard")&&frame is 65 or 169 or 272 or 374){
                     int id=frame switch{65=>3,169=>4,272=>0,_=>6};
                     TryFire(Sight(id));

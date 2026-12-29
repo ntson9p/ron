@@ -1,4 +1,14 @@
-# Farwater · Breach
+# Farwater · Kiln
+
+Run **build/kiln/Farwater.exe** or extract **build/Farwater-Kiln-Windows-x64.zip**. Press **Q** to frame Port Azure’s Customs house with a battleship selected. Right-click the canopy above the columns. Aim through the opening to reach the interior. Press **Z** to switch to the Finance tower and **L** to restore the city.
+
+![Port Azure after a hit to each building](docs/kiln/both.png)
+
+[Compare the impacts](docs/kiln/gallery.html) · [Watch three strikes](docs/kiln/kiln.mp4) · [Controls](docs/kiln/play.md) · [Performance, implementation and tests](docs/kiln/results.md)
+
+Both buildings use the shared cutting and picking code in `src/TideBreach.cs`. The Customs house uses `src/TideMasonry.cs` for the masonry lining, timber frame, attachment checks and material-specific fragments. Other buildings retain their earlier destruction behavior.
+
+## Earlier release · Breach
 
 Run **build/breach/Farwater.exe** or extract **build/Farwater-Breach-Windows-x64.zip**. Press **Z** to frame the Finance tower and select a battleship. Right-click a wall or the roof, then aim at the hole again. **L** restores the city.
 

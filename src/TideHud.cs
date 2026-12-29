@@ -62,12 +62,11 @@ internal partial class Battle
             }
             internal bool Press(Vector2 pos){
                 var p=pos/U;var g=Game;
-                if(p.Y>H-55&&p.X>=532&&p.X<683){g.Hotkey(Key.V);return true;}
-                if(p.Y>H-55&&p.X>=687&&p.X<827){
-                    if(g.port.Damage.Count+g.port.Breaches.Count>0)g.Hotkey(Key.L);
-                    else if(g.age==2)g.Hotkey(Key.Z);
-                    return true;
-                }
+                if(p.Y>H-55&&p.Y<H-14)
+                    foreach(var item in NavalButtons)
+                        if(p.X>=item.X&&p.X<item.X+item.Width&&ShowNaval(item.Key)){
+                            g.Hotkey(item.Key);return true;
+                        }
                 if(g.FleetAction&&g.selected<0){
                     if(p.Y>H-55&&p.X>=403&&p.X<526){g.ChartView();return true;}
                     if(g.helm&&p.Y>H-105&&p.Y<=H-55&&p.X<402){if(p.X>300)g.StopCarrier();return true;}
@@ -170,8 +169,8 @@ internal partial class Battle
                         info=g.Ammunition+(wait>0?$"    /    Reload {wait:0.0} s":"    /    Ready");
                     }
                     if(!ship&&g.port.Damage.ContainsKey(g.selected))info="Destroyed   /   Production stopped";
-                    if(g.selected==TowerId&&g.port.Tower!=null)
-                        info=$"Damaged    /    +{g.Rate(TowerId):0.00} crowns/s";
+                    if(g.port.Walls.ContainsKey(g.selected))
+                        info=$"Damaged    /    +{g.Rate(g.selected):0.00} {goods[yieldType[g.selected]]}/s";
                     Text(info,30,H-44,13,jade);
                     Text(g.Armed?"Right-click land target or open water":ship?"Right-click open water to sail":professions[g.selected],30,H-27,12,brass);
                     FrameBox(263,H-81,124,53);
@@ -203,7 +202,7 @@ internal partial class Battle
                         "Select a building to see its output. U pays for improvements.",
                         "N launches a new ship for 130 crowns and 140 supplies.",
                         "Select a ship and right-click open water to set a course.",
-                        "V  Warship    Z  Finance tower    Right-click to fire    L  Restore city",
+                        "V  Warship    Q  Customs    Z  Tower    Right-click to fire    L  Restore",
                         "I or double-click opens the model viewer. Esc returns to the city.",
                         "C  City Center       F  Flagship       Home  Overview       R  Reset this port",
                         "Wheel  Zoom        WASD or middle drag  Pan        Space  Pause",
