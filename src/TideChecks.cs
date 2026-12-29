@@ -22,6 +22,7 @@ internal partial class Battle
             bool breach=args.Any(x=>x is "--breach-view" or "--breach-film" or "--breach-check");
             automated=args.Any(x=>x is "--catalog" or "--check" or "--tour" or "--benchmark" or "--sortie" or "--flight-film" or "--flight-check" or "--bridge-check" or "--passage" or "--sea-film" or "--strike-view" or "--strike-film" or "--strike-check");
             automated|=breach||args.Any(x=>x is "--patterns-view" or "--patterns-film" or "--patterns-check");
+            automated|=args.Any(x=>x is "--support-check" or "--support-view" or "--support-film");
             if(!automated)return;
             output=args.FirstOrDefault(x=>x.StartsWith("--out="))?[6..]??ProjectSettings.GlobalizePath("user://cities");
             System.IO.Directory.CreateDirectory(output);
@@ -37,6 +38,7 @@ internal partial class Battle
         void Run(ref float dt){
             frame++;
             dt=1/30f;
+            if(args.Any(x=>x is "--support-check" or "--support-view" or "--support-film")){SupportTrial();return;}
             if(args.Contains("--patterns-check")){CheckPatterns();return;}
             if(args.Contains("--patterns-view")||args.Contains("--patterns-film")){ShowPatterns(args.Contains("--patterns-film"));return;}
             if(args.Contains("--breach-view")||args.Contains("--breach-film")){BreachView(args.Contains("--breach-film"));return;}

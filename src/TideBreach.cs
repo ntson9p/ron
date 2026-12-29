@@ -75,6 +75,9 @@ internal partial class Battle
             public readonly Queue<WallBatch> Batches=new();
             public readonly List<Vector3> Surface=new();
             public float Intact;
+            public float StruckAt;
+            public readonly Dictionary<int,Loss[]> Failures=new();
+            public readonly List<Fall> Falling=new();
             public ArrayMesh Mesh;
             public ArrayMesh Far;
             public WallBatch Coarse;
@@ -104,7 +107,8 @@ internal partial class Battle
             var profile=Plans[s.Id];
             // Recut the unmodified source against the union of all holes.
             // Repeated impacts never retessellate an already cut surface.
-            s.Rebuild=Task.Run(()=>new WallCut(profile,hits).Build(s));
+            var previous=port.Walls.GetValueOrDefault(s.Id)?.Failures;
+            s.Rebuild=Task.Run(()=>new WallCut(profile,hits,previous).Build(s));
         }
         void UploadWall(Site s,bool complete){
             if(s.Rebuild!=null){
@@ -113,6 +117,14 @@ internal partial class Battle
                 s.Rebuild=null;
             }
             var result=s.PendingWall;
+            int budget=4;
+            foreach(var fall in result.Falling){
+                if(fall.Batch==null)continue;
+                fall.Mesh=new ArrayMesh();
+                fall.Batch.Upload(fall.Mesh,stone);
+                fall.Batch=null;
+                if(!complete&&--budget==0)return;
+            }
             if(result.Coarse!=null){
                 result.Far=new ArrayMesh();
                 result.Coarse.Upload(result.Far,stone);
@@ -146,7 +158,8 @@ internal partial class Battle
                     return new(P.Lerp(q.P,t),UV.Lerp(q.UV,t),0);
                 }
             }
-            public WallCut(FramePlan plan,Vector3[] hits){
+            public WallCut(FramePlan plan,Vector3[] hits,Dictionary<int,Loss[]> previous){
+                this.previous=previous;
                 root=plan;impactSection=plan.SectionAt(hits[^1]);worldHits=hits;
                 result.HitCount=hits.Length;
                 if(plan.Masonry)result.Chips=new(128);
@@ -182,6 +195,10 @@ internal partial class Battle
                 return Min(cutoff-p.Y,dist-frame.Radius+strength+rough*(frame.Masonry?.72f:1));
             }
             void Triangle(Point a,Point b,Point c,Vector3 normal,Color tint,bool outer){
+                if(losses.Length>0)Separate(a,b,c,normal,tint,outer);
+                else Emit(a,b,c,normal,tint,outer);
+            }
+            void Emit(Point a,Point b,Point c,Vector3 normal,Color tint,bool outer){
                 float area=(a.P-b.P).Cross(c.P-b.P).Length();
                 if(area<.0001f)return;
                 if(outer)remaining+=area;
@@ -354,6 +371,7 @@ internal partial class Battle
                 int end=frame.End==0?p.Length/4:frame.End;
                 for(int i=frame.Start*4;i<end*4;i++)p[i]=frame.LocalPoint(s.Points[i]);
                 cutoff=float.MaxValue;
+                TraceSupports();
                 if(frame.Customs)CheckSupports();
                 if(frame.Design!=null)CheckAttachments(p);
                 for(int i=0;i<s.Indices.Length;i+=3){
@@ -387,6 +405,7 @@ internal partial class Battle
                 var p=new Vector3[s.Points.Length];
                 CutSection(s,root,p);
                 if(root.Wings!=null)foreach(var wing in root.Wings)CutSection(s,wing,p);
+                result.Falling.RemoveAll(piece=>piece.Count<4);
                 result.IndexFaces();
                 Reduce(result);
                 result.Intact=Math.Clamp(remaining/Max(1,original),0,1);

@@ -13,6 +13,74 @@ internal partial class Battle
         Vector2 mark;
         readonly List<(int Era,string Key)> samples=new();
         readonly HashSet<string> checkedPatterns=new();
+        void SupportTrial(){
+            bool view=args.Contains("--support-view"),movie=args.Contains("--support-film");
+            var targets=new[]{(0,"caravan"),(1,"guild"),(2,"bond")};
+            if(trialIndex>=targets.Length){GD.Print("ALL SUPPORT SCENES PASSED");app.FinishGame();return;}
+            var (era,key)=targets[trialIndex];
+            if(trialPhase==0){
+                Switch(era,true);
+                plotIndex=Array.FindIndex(plots,i=>Plans[i].Design.Key==key)-1;
+                Hotkey(Key.Y);
+                var id=trialId=plots[plotIndex];
+                var f=Plans[id];
+                hidden=true;
+                mark=Chart(f.World(new(-f.X*.84f,7,f.Z+.8f)));
+                if(Aim(mark,out var contact)?.Id!=id||contact.Y>14)throw new InvalidOperationException("Low strike obscured on "+key);
+                GD.Print($"Low strike {key} at {f.LocalPoint(contact)}");
+            }
+            if(movie){
+                if(trialPhase==21)PointClick(mark,true);
+                if(key=="bond"&&trialPhase==123){
+                    var f=Plans[trialId];
+                    PointClick(Chart(f.World(new(-f.X,7,f.Z-16))),true);
+                }
+                if(++trialPhase==255){trialPhase=0;trialIndex++;}
+                return;
+            }
+            var site=sites[trialId];
+            if(trialPhase==4){
+                if(view)Capture(key+"-before");
+                PointClick(mark,true);FinishShot(.15f);
+                if(key=="bond"){
+                    var f=Plans[trialId];
+                    if(port.Walls[trialId].Falling.Count!=0)throw new InvalidOperationException("Intact steel span should bridge first hit");
+                    foreach(var point in new[]{new Vector3(-f.X,7,f.Z-16),new Vector3(-f.X+22,7,f.Z)}){
+                        if(port.Walls[trialId].Falling.Count>0)break;
+                        port.Clock+=14;
+                        var spot=Chart(f.World(point));
+                        if(Aim(spot,out _)?.Id!=trialId)throw new InvalidOperationException("Next support obscured");
+                        PointClick(spot,true);FinishShot(.15f);
+                    }
+                }
+                var wall=port.Walls[trialId];
+                var failures=wall.Failures.Values.Sum(x=>x.Length);
+                GD.Print($"Support {key} {failures} lost paths, {wall.Falling.Count} groups, {wall.Falling.Sum(c=>c.Count)} moving faces, {wall.Intact:P1} retained");
+                if(wall.Falling.Count==0||wall.Intact<.45f||wall.Intact>=1||failures==0)
+                    throw new InvalidOperationException("Expected a partial local failure on "+key);
+            }
+            if(trialPhase==8)port.Clock=port.Walls[trialId].StruckAt+.89f;
+            if(trialPhase==11){
+                var pieces=port.Walls[trialId].Falling;
+                if(site.Loose.Count!=pieces.Count||!pieces.Any(p=>(p.Pose(.96f)*p.Hub).Y<p.Hub.Y-1))
+                    throw new InvalidOperationException("No downward movement");
+                if(view)Capture(key+"-fall");
+                port.Clock+=14;
+            }
+            if(trialPhase==15){
+                if(view)Capture(key+"-after");
+                if(site.Loose.Count!=0||port.Walls[trialId].Falling.Count!=0)throw new InvalidOperationException("Live motion after settling");
+                var remain=port.Walls[trialId];int saved=age;
+                if(!view){
+                    Switch((age+1)%3);Switch(saved);
+                    if(port.Walls[trialId]!=remain||sites[trialId].Loose.Count!=0)throw new InvalidOperationException("Collapse replay");
+                }
+                Hotkey(Key.L);
+                if(port.Walls.Count!=0||sites[trialId].Model.Mesh!=sites[trialId].Undamaged)throw new InvalidOperationException("Repair");
+                trialIndex++;trialPhase=0;return;
+            }
+            trialPhase++;
+        }
         Vector2 WingMark(int id,FramePlan wing){
             foreach(float z in new[]{.1f,.55f,-.55f})
             foreach(float x in new[]{0f,-.55f,.55f}){

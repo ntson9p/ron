@@ -13,7 +13,7 @@ internal partial class Battle
     internal partial class Tide
     {
         readonly record struct Parcel(int Group,int Start,int Count,string Name);
-        readonly record struct Scar(Vector3 Hit,float When,Round Shot,List<Chip> Chips=null);
+        readonly record struct Scar(Vector3 Hit,float When,Round Shot,List<Chip> Chips=null,Fall[] Settled=null);
         class Site
         {
             public int Id;
@@ -30,6 +30,7 @@ internal partial class Battle
             public Task<Shape> Settling;
             public Task<Remnant> Rebuild;
             public Remnant PendingWall;
+            public readonly List<MeshInstance3D> Loose=new();
             public Mesh Undamaged;
             public int[] Indices;
             public Rect2 Bounds;
@@ -288,6 +289,7 @@ internal partial class Battle
                 s.Cleared=false;
                 s.Cutting=null;s.Settling=null;s.Upload=null;
                 s.PendingWall=null;s.Rebuild=null;
+                ClearFalling(s);
                 s.Model.Visible=true;
                 s.Debris?.QueueFree();s.Debris=null;
                 s.Pile?.QueueFree();s.Pile=null;

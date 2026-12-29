@@ -230,6 +230,7 @@ internal partial class Battle
                         int k=(row+1)*563+i*11;
                         var p=n*(plane-1.24f)+along*x+Vector3.Up*y;
                         float e=Sdf(p,2.9f);
+                        if(losses.Length>0)e=Min(e,Fracture(p)+1.1f);
                         if(e>10||e< -1.8f+2.8f*Hash01(k))continue;
                         float len=Min(half-Abs(x),size*.5f-.07f);
                         if(len<.23f)continue;

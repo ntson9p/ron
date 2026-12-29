@@ -1,5 +1,6 @@
 using Godot;
 using System;
+using System.Linq;
 using System.IO;
 using System.IO.Compression;
 using System.Collections.Generic;
@@ -222,13 +223,16 @@ internal partial class Battle
                     if(!impactDue)continue;
                     port.Rounds.RemoveAt(i);
                     var wall=port.Walls[s.Id]=s.PendingWall;s.PendingWall=null;
-                    port.Breaches.Add(new(r.Hit,r.Born+r.Duration,r,wall.Chips));
+                    ClearFalling(s);
+                    wall.StruckAt=r.Born+r.Duration;
+                    var debris=wall.Falling.OrderByDescending(p=>p.Count).Take(12).ToArray();
+                    port.Breaches.Add(new(r.Hit,wall.StruckAt,r,wall.Chips,debris));
                     wall.Chips=null;
                     int stale=port.Breaches.Count-8;
-                    if(stale>=0)port.Breaches[stale]=port.Breaches[stale] with{Chips=null};
+                    if(stale>=0)port.Breaches[stale]=port.Breaches[stale] with{Chips=null,Settled=null};
                     s.Model.Mesh=wall.Mesh;
                     app.PlaySound(3,-5,.92f);app.PlaySound(2,-10,1.63f);
-                    Notice($"{s.Name}    /    {wall.HitCount} hit{(wall.HitCount==1?"":"s")}    /    Still standing");
+                    Notice($"{s.Name}    /    {wall.HitCount} hit{(wall.HitCount==1?"":"s")}    /    "+(debris.Length>0?"Support failure":"Still standing"));
                     continue;
                 }
                 if(!uploaded&&(s.Upload!=null||s.Cutting?.IsCompleted==true)){
@@ -398,9 +402,12 @@ internal partial class Battle
                 }
                 Eruption(s,hit,t);
             }
+            DrawFailures();
             for(int i=port.Breaches.Count-1;i>=0;i--){
                 var wound=port.Breaches[i];
-                if(i>=port.Breaches.Count-7||port.Clock-wound.When<13)DrawBreach(wound,ref flash);
+                if(i>=port.Breaches.Count-7||port.Clock-wound.When<13){
+                    DrawBreach(wound,ref flash);FallenBlocks(wound);
+                }
             }
             slabs.Flush();fallenShadow.Flush();blocks.Flush();sheets.Flush();
             stone.SetShaderParameter("blast_light",flash);
