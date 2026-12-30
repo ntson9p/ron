@@ -1,5 +1,6 @@
 using Godot;
 using System;
+using System.Buffers;
 using System.Collections.Generic;
 using static System.MathF;
 
@@ -11,15 +12,20 @@ internal partial class Battle
     {
         // Orthographic depth test in pixel coordinates. No Godot resources
         // are touched here. The same worker that cuts the wall runs this.
-        sealed class DepthGrid
+        sealed class DepthGrid : IDisposable
         {
             public readonly int Width,Height;
             public readonly float[] Depth;
             readonly int[] owner;
             public DepthGrid(int w,int h,bool trackFaces=false){
                 Width=w;Height=h;
-                Depth=new float[w*h];Array.Fill(Depth,float.NegativeInfinity);
-                if(trackFaces){owner=new int[w*h];Array.Fill(owner,-1);}
+                Depth=ArrayPool<float>.Shared.Rent(w*h);
+                Array.Fill(Depth,float.NegativeInfinity,0,w*h);
+                if(trackFaces){owner=ArrayPool<int>.Shared.Rent(w*h);Array.Fill(owner,-1,0,w*h);}
+            }
+            public void Dispose(){
+                ArrayPool<float>.Shared.Return(Depth);
+                if(owner!=null)ArrayPool<int>.Shared.Return(owner);
             }
             public void Draw(Vector3 a,Vector3 b,Vector3 c,int face=-1){
                 int l=Math.Max(0,(int)Ceiling(Min(a.X,Min(b.X,c.X))));
@@ -44,7 +50,7 @@ internal partial class Battle
                 }
             }
             public void Collect(bool[] keep){
-                foreach(int id in owner)if(id>=0)keep[id]=true;
+                for(int i=0;i<Width*Height;i++)if(owner[i]>=0)keep[owner[i]]=true;
             }
         }
 
@@ -59,37 +65,24 @@ internal partial class Battle
                 Vector3 min=Project(p[0]),max=min;
                 foreach(var q in p){var v=Project(q);min=min.Min(v);max=max.Max(v);}
                 var span=(max-min).Ceil();
-                var grid=new DepthGrid((int)span.X+3,(int)span.Y+3,true);
+                using var grid=new DepthGrid((int)span.X+3,(int)span.Y+3,true);
                 var origin=new Vector3(Floor(min.X),Floor(min.Y),0);
                 for(int i=0;i<p.Count;i+=3)
                     grid.Draw(Project(p[i])-origin,Project(p[i+1])-origin,Project(p[i+2])-origin,i/3);
                 grid.Collect(visible);
             }
-            Mark(3.5f,1);Mark(1.35f,-1);
-            var reduced=new WallBatch();
+            Mark(3.5f,1);
+            Mark(1.35f,-1);
+            var reduced=new WallBatch(Math.Max(192,p.Count/4));
             int index=0;
             foreach(var source in wall.Batches){
-                for(int i=0;i<source.P.Count;i+=3,index++){
-                    if(!visible[index])continue;
-                    for(int j=i;j<i+3;j++)
-                        reduced.Add(source.P[j],source.N[j],source.Uv[j],source.Tint[j],source.Soot[j].X);
+                for(int i=0;i<source.Count;i+=3,index++){
+                    if(visible[index])for(int j=i;j<i+3;j++)reduced.Add(source[j]);
                 }
             }
-            if(reduced.P.Count==0)return;
+            if(reduced.Count==0)return;
             wall.Coarse=reduced;
-            wall.CoarseFaces=reduced.P.Count/3;
-        }
-        bool fullRuins;
-        void DrawRuins(){
-            float pixels=Scale;
-            foreach(var (id,wall) in port.Walls){
-                // Keep the original for inspection, close shots and picking.
-                // Separate enter and exit thresholds avoid zoom flicker.
-                bool small=!fullRuins&&!inspect&&wall.Far!=null&&pixels<(wall.Distant?2.35f:1.85f);
-                if(small==wall.Distant)continue;
-                wall.Distant=small;
-                sites[id].Model.Mesh=wall.Display;
-            }
+            wall.CoarseFaces=reduced.Count/3;
         }
     }
 }

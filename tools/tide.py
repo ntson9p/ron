@@ -11,6 +11,7 @@ from math import radians
 from blueprints import Catalog
 
 catalog=Catalog()
+capital=False
 blueprints=[]
 
 ANGLE=-.71
@@ -969,7 +970,7 @@ def harbour():
         site(11,'Fountain court',3,148,fountain)
         if era!=2:
             site(12,'City gate',0,-325,walls)
-            site(13,'Fields',0,0,farms)
+            if not capital:site(13,'Fields',0,0,farms)
         else:
             site(12,'Warehouses',0,-325,lambda:workshop(121,73,30,3))
             site(13,'Estates',0,0,farms)

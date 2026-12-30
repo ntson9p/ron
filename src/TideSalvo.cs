@@ -231,7 +231,7 @@ internal partial class Battle
                     wall.Chips=null;
                     int stale=port.Breaches.Count-8;
                     if(stale>=0)port.Breaches[stale]=port.Breaches[stale] with{Chips=null,Settled=null};
-                    s.Model.Mesh=wall.Mesh;
+                    s.Model.Mesh=wall.Display;
                     app.PlaySound(3,-5,.92f);app.PlaySound(2,-10,1.63f);
                     Notice($"{s.Name}    /    {wall.HitCount} hit{(wall.HitCount==1?"":"s")}    /    "+(debris.Length>0?"Support failure":"Still standing"));
                     continue;

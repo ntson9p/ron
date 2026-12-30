@@ -124,8 +124,9 @@ internal partial class Battle
         }
         void StreetBenchmark(){
             if(frame==1){
-                Switch(1,true);hidden=true;selected=100;
+                Switch(1,!capital);hidden=true;selected=100;
                 if(args.Contains("--legacy-street"))plots=plots.Where(id=>Plans[id].Wings==null).ToArray();
+                if(args.Contains("--profile-city"))ProfileCity("intact");
             }
             if(frame<=plots.Length){
                 if(!args.Contains("--peace")){
@@ -135,13 +136,30 @@ internal partial class Battle
                 }
                 port.Clock+=18;AdvanceRounds();
             }
-            if(frame==59){
+            if(frame==Warmup-1){
                 if(port.Walls.Count!=(args.Contains("--peace")?0:plots.Length))
                     throw new InvalidOperationException("Incomplete street test");
-                int drawn=port.Walls.Values.Sum(w=>w.Distant?w.CoarseFaces:w.Surface.Count/3);
+                int drawn=port.Walls.Values.Sum(w=>w.Distant?w.CoarseFaces:w.DetailFaces);
+                GD.Print($"Close meshes resident {port.Walls.Values.Count(w=>w.Mesh!=null)} / {port.Walls.Count}.");
                 GD.Print($"Visible city, {port.Walls.Count} hits, drawing {drawn} of {port.Walls.Values.Sum(w=>w.Surface.Count/3)} triangles on damaged buildings.");
                 if(args.Contains("--snapshot"))Capture("street");
             }
+            if(frame==Warmup-8&&args.Contains("--profile-city"))ProfileCity("settled");
+        }
+        int Warmup=>capital&&args.Contains("--street")?Math.Max(60,plots.Length+32):60;
+        static long Memory(RenderingServer.RenderingInfo key)=>(long)RenderingServer.GetRenderingInfo(key);
+        long startingAllocation;
+        void ProfileCity(string label){
+            // Diagnostic release builds only. Never force a collection during play
+            // or include it in the measured frame intervals.
+            long live=GC.GetTotalMemory(true);
+            long allocations=GC.GetTotalAllocatedBytes(true);
+            if(label=="intact")startingAllocation=allocations;
+            using var proc=System.Diagnostics.Process.GetCurrentProcess();
+            long buffers=Memory(RenderingServer.RenderingInfo.BufferMemUsed);
+            long textures=Memory(RenderingServer.RenderingInfo.TextureMemUsed);
+            long draws=Memory(RenderingServer.RenderingInfo.TotalDrawCallsInFrame);
+            GD.Print($"Profile {label} lots={plots.Length} managed={live} allocated={allocations-startingAllocation} buffers={buffers} textures={textures} draws={draws} private={proc.PrivateMemorySize64} resident={proc.WorkingSet64} peak={proc.PeakWorkingSet64}");
         }
         void CheckPatterns(){
             void Require(bool ok,string info){
@@ -150,18 +168,18 @@ internal partial class Battle
             if(frame==1)Switch(0,true);
             if(trialIndex==plots.Length){
                 Require(plots.Length>0&&port.Walls.Count==plots.Length&&port.Damage.Count==0,"unique surviving meshes");
-                Require(port.Walls.Values.Select(x=>x.Mesh).Distinct().Count()==plots.Length,"mesh sharing");
+                Require(port.Walls.Values.Select(x=>x.Far).Distinct().Count()==plots.Length,"mesh sharing");
                 int portId=age;
-                var keys=port.Walls.ToDictionary(x=>x.Key,x=>x.Value.Mesh);
+                var keys=port.Walls.ToDictionary(x=>x.Key,x=>x.Value.Far);
                 Switch((age+1)%3);Switch(portId);
-                Require(keys.All(p=>port.Walls[p.Key].Mesh==p.Value&&sites[p.Key].Model.Mesh==port.Walls[p.Key].Display),"restore after switching ports");
+                Require(keys.All(p=>port.Walls[p.Key].Far==p.Value&&sites[p.Key].Model.Mesh==port.Walls[p.Key].Display),"restore after switching ports");
                 if(!fullRuins){
                     Require(port.Walls.Values.All(w=>w.Distant&&w.CoarseFaces>0&&w.CoarseFaces<w.Surface.Count/3),"overview geometry");
                     int compact=port.Walls.Values.Sum(w=>w.CoarseFaces),total=port.Walls.Values.Sum(w=>w.Surface.Count/3);
                     Require(compact<total*.6f,"overview reduction");
                     GD.Print($"Overview {compact} / {total} faces");
                     zoom=goal=5;DrawRuins();
-                    Require(keys.All(p=>sites[p.Key].Model.Mesh==p.Value),"close-up geometry");
+                    if(!StreamDetails)Require(keys.All(p=>sites[p.Key].Model.Mesh==port.Walls[p.Key].Mesh),"close-up geometry");
                 }
                 Hotkey(Key.L);
                 Require(port.Breaches.Count==0&&plots.All(id=>sites[id].Undamaged==sites[id].Model.Mesh),"restore city");

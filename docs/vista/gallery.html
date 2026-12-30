@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Grand Bellhaven · Farwater</title>
+<style>
+* {box-sizing:border-box}
+body {margin:0 auto;max-width:1500px;padding:clamp(16px,3vw,52px);background:#101b20;color:#f3eddc;font:16px/1.5 "Segoe UI",sans-serif}
+header,nav,footer {display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px}
+small {color:#d4b878;font-size:12px;font-weight:600;letter-spacing:.22em}
+h1 {font:normal clamp(32px,4vw,56px) Georgia,serif;margin:4px 0 16px}
+button {font:inherit;background:transparent;color:#ecdfc0;border:1px solid #567175;border-radius:4px;cursor:pointer;padding:7px 14px}
+button[aria-pressed=true] {background:#e2c387;color:#162125;border-color:#e2c387}
+figure {position:relative;margin:12px 0;aspect-ratio:1366/768;background:#182829;overflow:hidden;--cut:46%}
+img {position:absolute;inset:0;display:block;width:100%;height:100%}
+#left {clip-path:inset(0 calc(100% - var(--cut)) 0 0)}
+b {position:absolute;top:0;bottom:0;left:var(--cut);width:2px;background:#fff4d0;box-shadow:0 0 4px #000}
+b::after {content:"‹  ›";white-space:pre;position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);border:1px solid #fff4d0;background:#14232bee;border-radius:50%;width:42px;line-height:42px;text-align:center}
+input {position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:ew-resize}
+figure:focus-within {outline:3px solid #edc078;outline-offset:3px}
+a {text-decoration:none;color:#efcb88}
+footer {color:#bdd0cd;font-size:15px}
+p {margin:.4em 0;max-width:74ch}
+</style>
+<header>
+<div><small>FARWATER &nbsp; / &nbsp; VISTA</small><h1>Grand Bellhaven</h1></div>
+<nav aria-label="Scene">
+<button aria-pressed="true">City overview</button>
+<button aria-pressed="false">Mariners’ college</button>
+</nav>
+</header>
+<figure>
+<img id="right" src="damaged.png" alt="After 192 impacts">
+<img id="left" src="intact.png" alt="Before any impacts">
+<b aria-hidden="true"></b>
+<input type="range" value="46" aria-label="Reveal the earlier view">
+</figure>
+<nav aria-label="Original screenshots">
+<a href="intact.png">Intact city ↗</a><a href="damaged.png">192 buildings hit ↗</a>
+</nav>
+<footer>
+<p>Drag the divider or use the arrow keys to compare the two views. Each link opens the original 1366 × 768 capture from the Windows build.</p>
+<span>Intel UHD 620 &nbsp; · &nbsp; Full detail</span>
+</footer>
+<script>
+const figure = document.querySelector('figure')
+const slider = document.querySelector('input')
+const scenes = [
+  [['intact','Intact city'],['damaged','192 buildings hit']],
+  [['first','After one hit'],['second','After a second hit and a return from the overview']]
+]
+slider.oninput = () => figure.style.setProperty('--cut',slider.value+'%')
+const buttons = [...document.querySelectorAll('button')]
+buttons.forEach((button, i) => button.onclick = () => {
+  buttons.forEach(b => b.setAttribute('aria-pressed',b===button))
+  document.querySelectorAll('a').forEach((link,j) => {
+    const [file,label] = scenes[i][j]
+    const img = document.getElementById(j?'right':'left')
+    img.alt = label
+    img.src = link.href = file+'.png'
+    link.textContent = label+' ↗'
+  })
+})
+</script>
+</html>

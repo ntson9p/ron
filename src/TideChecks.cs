@@ -11,7 +11,7 @@ internal partial class Battle
     internal partial class Tide
     {
         string[] args;
-        bool automated;
+        bool automated,verifySun;
         int frame;
         string output;
         ulong previous;
@@ -19,10 +19,12 @@ internal partial class Battle
         void InitRun(string[] options){
             args=options;
             fullRuins=args.Contains("--full-ruins");
+            pinDetails=args.Contains("--pin-details");
+            verifySun=args.Contains("--verify-sun");
             bool breach=args.Any(x=>x is "--breach-view" or "--breach-film" or "--breach-check");
             automated=args.Any(x=>x is "--catalog" or "--check" or "--tour" or "--benchmark" or "--sortie" or "--flight-film" or "--flight-check" or "--bridge-check" or "--passage" or "--sea-film" or "--strike-view" or "--strike-film" or "--strike-check");
             automated|=breach||args.Any(x=>x is "--patterns-view" or "--patterns-film" or "--patterns-check");
-            automated|=args.Any(x=>x is "--support-check" or "--support-view" or "--support-film");
+            automated|=args.Any(x=>x is "--support-check" or "--support-view" or "--support-film" or "--cache-check");
             if(!automated)return;
             output=args.FirstOrDefault(x=>x.StartsWith("--out="))?[6..]??ProjectSettings.GlobalizePath("user://cities");
             System.IO.Directory.CreateDirectory(output);
@@ -38,6 +40,7 @@ internal partial class Battle
         void Run(ref float dt){
             frame++;
             dt=1/30f;
+            if(args.Contains("--cache-check")){CacheChecks();return;}
             if(args.Any(x=>x is "--support-check" or "--support-view" or "--support-film")){SupportTrial();return;}
             if(args.Contains("--patterns-check")){CheckPatterns();return;}
             if(args.Contains("--patterns-view")||args.Contains("--patterns-film")){ShowPatterns(args.Contains("--patterns-film"));return;}
@@ -86,11 +89,11 @@ internal partial class Battle
                 }
                 if(args.Contains("--sailing")&&frame==1){Switch(2);air.Time=34.35f;OrderCarrier(new(2474,1198));}
                 var now=Time.GetTicksUsec();
-                if(frame>60)timings.Add((now-previous)/1000d);
+                if(frame>Warmup)timings.Add((now-previous)/1000d);
                 previous=now;
                 if(frame==230&&!harbor){if(args.Contains("--sailing"))FlightKey(Key.B);else FocusOn(0);}
                 if(frame==360&&!harbor)ResetView();
-                if(frame==510){
+                if(frame==Warmup+450){
                     var frames=timings.Order().ToArray();
                     using var img=app.GetViewport().GetTexture().GetImage();
                     GD.Print(FormattableString.Invariant($"Output {img.GetSize()}   economy {economy}   {frames.Length} frames   {1000/frames.Average():F1} fps   p50 {frames[225]:F2} ms   p95 {frames[427]:F2} ms   p99 {frames[445]:F2} ms"));

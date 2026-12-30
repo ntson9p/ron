@@ -32,7 +32,7 @@ internal partial class Battle
             public Remnant PendingWall;
             public readonly List<MeshInstance3D> Loose=new();
             public Mesh Undamaged;
-            public SunTile OriginalSun;
+            public SunTile OriginalSun,LastSun;
             public int[] Indices;
             public Rect2 Bounds;
             public Vector3 Center;
@@ -41,8 +41,8 @@ internal partial class Battle
             public bool Cleared;
         }
         readonly Dictionary<int,Site> sites=new();
-        static Parcel[] LoadParcels(int era){
-            var data=Godot.FileAccess.GetFileAsBytes($"res://assets/tide/lots{era}.dat");
+        Parcel[] LoadParcels(int era){
+            var data=Godot.FileAccess.GetFileAsBytes($"res://assets/tide/lots{PortFile(era)}.dat");
             using var input=new BinaryReader(new MemoryStream(data));
             var lots=new Parcel[data.Length/36];
             for(int i=0;i<lots.Length;i++)
@@ -79,9 +79,27 @@ internal partial class Battle
             var box=node.GetAabb();
             var p=a[(int)Mesh.ArrayType.Vertex].AsVector3Array();
             Rect2 rect=new(Chart(p[0]),Vector2.Zero);
-            foreach(var v in p)rect=rect.Expand(Chart(v));
+            // Project the reflection onto the sea plane. Even at the
+            // lowest tide line (240) and maximum ripple displacement a
+            // point this far inland cannot be sampled by the water shader.
+            bool reflected=false;
+            foreach(var v in p){
+                rect=rect.Expand(Chart(v));
+                if(!reflected){
+                    var onWater=v+Vector3.Back*(Cos(Tilt)/S*v.Y);
+                    reflected=Local(onWater).Y>=207;
+                }
+            }
+            if(!reflected)node.Layers&=~4u;
+            // ReadShell writes one flat normal and paint value per quartet.
+            // Keep the same decoded values the GPU sees, once per face.
+            static T[] PerFace<T>(T[] data){
+                var result=new T[data.Length/4];
+                for(int i=0;i<result.Length;i++)result[i]=data[4*i];
+                return result;
+            }
             sites.Add(id,new Site{Id=id,Name=label,Model=node,Points=p,Indices=a[(int)Mesh.ArrayType.Index].AsInt32Array(),
-                Normals=a[(int)Mesh.ArrayType.Normal].AsVector3Array(),Paint=a[(int)Mesh.ArrayType.Color].AsColorArray(),
+                Normals=PerFace(a[(int)Mesh.ArrayType.Normal].AsVector3Array()),Paint=PerFace(a[(int)Mesh.ArrayType.Color].AsColorArray()),
                 Uv=a[(int)Mesh.ArrayType.TexUV].AsVector2Array(),
                 Bounds=rect.Grow(.1f),Center=box.GetCenter(),Size=Math.Clamp(box.Size.Length()*.007f,.54f,1.32f)});
         }
@@ -203,7 +221,7 @@ internal partial class Battle
                     for(int j=0;j<3;j++){
                         int a=s.Indices[i+j];
                         var p=s.Points[a];
-                        face[j]=new(p,s.Uv[a],Lattice(p));part.normal=s.Normals[a];part.color=s.Paint[a];
+                        face[j]=new(p,s.Uv[a],Lattice(p));part.normal=s.Normals[a/4];part.color=s.Paint[a/4];
                     }
                     part.Slice(face);
                 }

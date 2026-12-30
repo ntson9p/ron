@@ -184,7 +184,7 @@ internal partial class Battle
                         info=g.Ammunition+(wait>0?$"    /    Reload {wait:0.0} s":"    /    Ready");
                     }
                     if(!ship&&g.port.Damage.ContainsKey(g.selected))info="Destroyed   /   Production stopped";
-                    if(g.port.Walls.ContainsKey(g.selected))
+                    if(!ship&&g.port.Walls.ContainsKey(g.selected))
                         info=$"Damaged    /    +{g.Rate(g.selected):0.00} {goods[yieldType[g.selected]]}/s";
                     Text(info,30,H-44,13,jade);
                     Text(g.Armed?"Right-click land target or open water":ship?"Right-click open water to sail":professions[g.selected],30,H-27,12,brass);

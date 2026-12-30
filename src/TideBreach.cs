@@ -50,21 +50,45 @@ internal partial class Battle
         }
         readonly Dictionary<int,FramePlan> Plans=new();
         static FramePlan TowerPlan=>Profiles.All[TowerId];
+        // Share corners only when every shader attribute agrees. The direct
+        // mapped table is a bounded cache. A collision only reduces reuse.
+        readonly record struct WallVertex(Vector3 Position,Vector3 Normal,Vector2 UV,Color Paint,float Burn);
         sealed class WallBatch{
-            public readonly List<Vector3> P=new(),N=new();
-            public readonly List<Vector2> Uv=new(),Soot=new();
-            public readonly List<Color> Tint=new();
-            public void Add(Vector3 p,Vector3 n,Vector2 uv,Color tint,float soot){
-                P.Add(p);N.Add(n);Uv.Add(uv);Tint.Add(tint);Soot.Add(new(soot,2));
+            readonly List<WallVertex> points;
+            readonly List<int> indices;
+            readonly int[] slots;
+            public int Count=>indices.Count;
+            public WallVertex this[int index]=>points[indices[index]];
+            public WallBatch(int capacity=48){
+                points=new(capacity/2);indices=new(capacity);
+                slots=new int[capacity>512?2048:128];
+            }
+            public void Add(Vector3 p,Vector3 n,Vector2 uv,Color tint,float soot)=>Add(new WallVertex(p,n,uv,tint,soot));
+            public void Add(WallVertex v){
+                int key=v.Position.GetHashCode()&(slots.Length-1);
+                int prev=slots[key]-1;
+                if(prev<0||points[prev]!=v){
+                    prev=points.Count;points.Add(v);
+                    slots[key]=prev+1;
+                }
+                indices.Add(prev);
             }
             public void Upload(ArrayMesh mesh,Material paint){
+                int count=points.Count;
+                var pos=new Vector3[count];var normals=new Vector3[count];
+                var colors=new Color[count];var uv=new Vector2[count];var soot=new Vector2[count];
+                for(int i=0;i<count;i++){
+                    var v=points[i];pos[i]=v.Position;normals[i]=v.Normal;colors[i]=v.Paint;
+                    uv[i]=v.UV;soot[i]=new(v.Burn,2);
+                }
                 using var arr=new Godot.Collections.Array();
                 arr.Resize((int)Mesh.ArrayType.Max);
-                arr[(int)Mesh.ArrayType.Vertex]=P.ToArray();
-                arr[(int)Mesh.ArrayType.Normal]=N.ToArray();
-                arr[(int)Mesh.ArrayType.Color]=Tint.ToArray();
-                arr[(int)Mesh.ArrayType.TexUV]=Uv.ToArray();
-                arr[(int)Mesh.ArrayType.TexUV2]=Soot.ToArray();
+                arr[(int)Mesh.ArrayType.Vertex]=pos;
+                arr[(int)Mesh.ArrayType.Normal]=normals;
+                arr[(int)Mesh.ArrayType.Color]=colors;
+                arr[(int)Mesh.ArrayType.TexUV]=uv;
+                arr[(int)Mesh.ArrayType.TexUV2]=soot;
+                arr[(int)Mesh.ArrayType.Index]=indices.ToArray();
                 mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles,arr);
                 mesh.SurfaceSetMaterial(mesh.GetSurfaceCount()-1,paint);
             }
@@ -73,7 +97,7 @@ internal partial class Battle
         sealed class Remnant{
             public List<Chip> Chips;
             public readonly Queue<WallBatch> Batches=new();
-            public readonly List<Vector3> Surface=new();
+            public readonly PickSurface Surface=new();
             public float Intact;
             public float StruckAt;
             public SunTile Sun;
@@ -82,7 +106,10 @@ internal partial class Battle
             public ArrayMesh Mesh;
             public ArrayMesh Far;
             public WallBatch Coarse;
-            public int CoarseFaces;
+            public Vector3[] ReplayHits;
+            public bool Loading;
+            public int ColdFrames;
+            public int CoarseFaces,DetailFaces;
             public bool Distant;
             public ArrayMesh Display=>Distant?Far:Mesh;
             public int InteriorFaces,HitCount;
@@ -100,6 +127,7 @@ internal partial class Battle
                         bucket.Add(i);
                     }
                 }
+                foreach(var bucket in Tiles.Values)bucket.TrimExcess();
             }
         }
         void PlanDamage(Site s,Vector3 point){
@@ -109,12 +137,12 @@ internal partial class Battle
             // Recut the unmodified source against the union of all holes.
             // Repeated impacts never retessellate an already cut surface.
             var previous=port.Walls.GetValueOrDefault(s.Id)?.Failures;
-            s.Rebuild=Task.Run(()=>new WallCut(profile,hits,previous).Build(s));
+            bool stream=StreamDetails&&profile.Design!=null;
+            s.Rebuild=Task.Run(()=>new WallCut(profile,hits,previous).Build(s,stream));
         }
         void UploadWall(Site s,bool complete){
             if(s.Rebuild!=null){
                 s.PendingWall=s.Rebuild.GetAwaiter().GetResult();
-                s.PendingWall.Mesh=new ArrayMesh();
                 s.Rebuild=null;
             }
             var result=s.PendingWall;
@@ -130,8 +158,13 @@ internal partial class Battle
                 result.Far=new ArrayMesh();
                 result.Coarse.Upload(result.Far,stone);
                 result.Coarse=null;
+                if(result.ReplayHits!=null&&Scale<1.85f){
+                    result.Distant=true;
+                    result.Batches.Clear();
+                }
                 if(!complete)return;
             }
+            if(!result.Distant)result.Mesh??=new ArrayMesh();
             while(result.Batches.TryDequeue(out var batch)){
                 batch.Upload(result.Mesh,stone);
                 if(result.Batches.Count==0&&automated&&!args.Contains("--benchmark"))
@@ -204,12 +237,12 @@ internal partial class Battle
                 if(area<.0001f)return;
                 if(outer)remaining+=area;
                 else result.InteriorFaces++;
-                if(batch==null||batch.P.Count>=11040){
-                    batch=new();result.Batches.Enqueue(batch);
+                if(batch==null||batch.Count>=11040){
+                    batch=new(11040);result.Batches.Enqueue(batch);
                 }
                 void Vertex(Point v){
                     var p=frame.World(v.P);
-                    result.Surface.Add(p);
+                    if(!replay)result.Surface.Add(p);
                     batch.Add(p,normal,v.UV,tint,1-Ease(0,17,v.Distance));
                 }
                 Vertex(a);Vertex(b);Vertex(c);
@@ -378,7 +411,7 @@ internal partial class Battle
                 for(int i=0;i<s.Indices.Length;i+=3){
                     int a=s.Indices[i],b=s.Indices[i+1],c=s.Indices[i+2];
                     if(a<frame.Start*4||a>=end*4)continue;
-                    var material=s.Paint[a];
+                    var material=s.Paint[a/4];
                     int k=(int)MathF.Round(material.A*255);
                     if(frame.Customs)cutoff=HeightLimit(p[a],p[b],p[c]);
                     if(frame.Design!=null)cutoff=AttachmentLimit(a/4);
@@ -390,26 +423,38 @@ internal partial class Battle
                         if((p[a]+p[c]-p[b]-p[d]).LengthSquared()<.001f){
                             original+=(p[c]-p[a]).Cross(p[d]-p[a]).Length();
                             Point Sample(int k)=>new(p[k],s.Uv[k],Sdf(p[k],resistance));
-                            Panel(Sample(a),Sample(b),Sample(c),Sample(d),s.Normals[a],material,resistance,true);
+                            Panel(Sample(a),Sample(b),Sample(c),Sample(d),s.Normals[a/4],material,resistance,true);
                             i+=3;
                             continue;
                         }
                     }
-                    Cut(p[a],p[b],p[c],s.Normals[a],material,resistance,s.Uv[a],s.Uv[b],s.Uv[c],true);
+                    Cut(p[a],p[b],p[c],s.Normals[a/4],material,resistance,s.Uv[a],s.Uv[b],s.Uv[c],true);
                 }
                 cutoff=float.MaxValue;
                 if(frame.Design!=null)BuildInterior(frame.Design);
                 else if(frame.Masonry)MasonryStructure();
                 else{Structure();TornFrames();}
             }
-            public Remnant Build(Site s){
+            bool replay;
+            void MakeSections(Site s){
                 var p=new Vector3[s.Points.Length];
                 CutSection(s,root,p);
                 if(root.Wings!=null)foreach(var wing in root.Wings)CutSection(s,wing,p);
+            }
+            public Queue<WallBatch> Replay(Site s){
+                replay=true;
+                MakeSections(s);
+                return result.Batches;
+            }
+            public Remnant Build(Site s,bool stream=false){
+                MakeSections(s);
+                if(stream)result.ReplayHits=worldHits;
+                result.DetailFaces=result.Surface.Count/3;
                 result.Falling.RemoveAll(piece=>piece.Count<4);
                 result.IndexFaces();
                 Reduce(result);
-                result.Sun=SunTile.Bake(result.Surface);
+                result.Sun=SunTile.Bake(result.Surface,null);
+                result.Surface.Compact();
                 result.Intact=Math.Clamp(remaining/Max(1,original),0,1);
                 return result;
             }

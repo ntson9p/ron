@@ -70,6 +70,8 @@ internal partial class Battle
         string note="";
         Vector2 screen=>app.screen;
         bool FleetAction=>age==2&&On(Option.Sorties);
+        bool capital;
+        string PortFile(int era)=>capital&&era==1?"capital":era.ToString();
         Vector2 MapCenter=>FleetAction?new(780,438.75f):center;
         float Scale=>Max(screen.X/(MapCenter.X*2),screen.Y/(MapCenter.Y*2))*zoom;
         Vector2 ToScreen(Vector2 p)=>screen*.5f+(p-focus)*Scale;
@@ -81,6 +83,7 @@ internal partial class Battle
         public void Start(){
             var args=OS.GetCmdlineUserArgs();
             InitRun(args);
+            capital=args.Contains("--capital");
             atlas=GD.Load<Texture2D>("res://assets/tide/palette.png");
             var pixels=new byte[256*256];
             new Random(11).NextBytes(pixels);
@@ -108,7 +111,7 @@ internal partial class Battle
             InitLife();
             InitOrdnance();
             SetupLens();
-            Switch(args.Contains("--check")?0:args.Contains("--modern")?2:args.Contains("--bellhaven")?1:automated||args.Contains("--medieval")?0:2);
+            Switch(args.Contains("--check")?0:capital?1:args.Contains("--modern")?2:args.Contains("--bellhaven")?1:automated||args.Contains("--medieval")?0:2);
             var layer=new CanvasLayer{Layer=2};
             app.AddChild(layer);
             hud=new TideHud{Game=this,MouseFilter=Control.MouseFilterEnum.Ignore};
@@ -122,6 +125,7 @@ internal partial class Battle
         void Switch(int i,bool reset=false){
             if(i==age&&!reset)return;
             if(age>=0){
+                foreach(var wall in port.Walls.Values)ReleaseDetail(wall);
                 foreach(var ship in port.Fleet)ship.Model=ship.Tail=null;
                 ripples.Clear();
                 air=null;
@@ -134,11 +138,11 @@ internal partial class Battle
             app.GetWindow().Title="Farwater    /    "+places[age];
             district=new Node3D{Name="District"};app.AddChild(district);
             sea.SetShaderParameter("era",i);
-            using var input=new System.IO.MemoryStream(Godot.FileAccess.GetFileAsBytes($"res://assets/tide/{i}.dat"));
+            // Stream compressed city data out of the export pack. Neither
+            // the compressed file nor an expanded copy needs to stay in RAM.
+            using var input=new CityStream($"res://assets/tide/{PortFile(i)}.dat");
             using var stream=new System.IO.Compression.BrotliStream(input,System.IO.Compression.CompressionMode.Decompress);
-            using var memory=new System.IO.MemoryStream();
-            stream.CopyTo(memory);memory.Position=0;
-            using var reader=new System.IO.BinaryReader(memory);
+            using var reader=new System.IO.BinaryReader(new System.IO.BufferedStream(stream,65536));
             if(reader.ReadInt32()!=0x51555932)throw new InvalidOperationException("Invalid port geometry");
             ImageTexture Layer(){
                 int w=reader.ReadInt32(),h=reader.ReadInt32();
@@ -369,7 +373,7 @@ internal partial class Battle
             eye.CullMask=inspect?2u:1u;
             if(inspect){
                 if(selected<0)selected=0;
-                shade.Mesh=sample.Mesh=port.Walls.TryGetValue(Id,out var hit)?hit.Mesh:parts[Id].Node.Mesh;
+                shade.Mesh=sample.Mesh=selected<100&&port.Walls.TryGetValue(Id,out var hit)?hit.Mesh:parts[Id].Node.Mesh;
                 studyRotor.Visible=Id==9&&age!=2;
                 if(studyRotor.Visible)studyRotor.Mesh=parts[103].Node.Mesh;
                 var box=sample.GetAabb();var c=box.GetCenter();

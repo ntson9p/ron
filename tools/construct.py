@@ -14,9 +14,14 @@ def run(*cmd):
 
 def main():
     parser=argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("port", nargs="?", choices=(*PORTS,"all"), default="all")
+    parser.add_argument("port", nargs="?", choices=(*PORTS,"Capital","all"), default="all")
     args=parser.parse_args()
-    ids=list(range(3)) if args.port=="all" else [PORTS.index(args.port)]
+    capital=args.port=="Capital"
+    ids=list(range(3)) if args.port=="all" else [1 if capital else PORTS.index(args.port)]
+    if capital:
+        from capital import extend
+        extend(tide.catalog)
+        tide.capital=True
     path=tide.ROOT/"tools"/"docklight"
     run("dotnet","build",path/"DockLight.csproj","-c","Release","--nologo","-m:1","-v:q")
     # Stage all requested files. A rejected recipe or failed lighting pass
@@ -31,7 +36,8 @@ def main():
                 raise ValueError("Baker did not make a city")
             print(f"{PORTS[i]}  {len(tide.blueprints)} buildings  {time.monotonic()-start:.1f} s")
         for item in folder.glob("*.dat"):
-            os.replace(item,tide.ROOT/"assets"/"tide"/item.name)
+            name=item.name.replace("1.dat","capital.dat") if capital else item.name
+            os.replace(item,tide.ROOT/"assets"/"tide"/name)
 
 if __name__=="__main__":
     main()

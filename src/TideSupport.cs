@@ -161,6 +161,7 @@ internal partial class Battle
                 Emit(u,v,r,normal,rim,false);Emit(u,r,l,normal,rim,false);
             }
             void Drop(Point a,Point b,Point c,Vector3 n,Color tint){
+                if(replay)return;
                 var p=(a.P+b.P+c.P)/3;
                 foreach(var loss in oldLosses)if(loss.Distance(p)<=2.2f)return;
                 var key=(Vector3I)(p/new Vector3(13,14,13)).Floor();

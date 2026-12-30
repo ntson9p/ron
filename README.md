@@ -1,4 +1,14 @@
-# Farwater · Arc
+# Farwater · Vista
+
+Run **build/vista/Grand Bellhaven.cmd** or extract **build/Farwater-Vista-Windows-x64.zip** and open **Grand Bellhaven.cmd** in the Farwater folder. The larger city has 192 independently damageable properties. **Farwater.exe** opens Port Azure and keeps the original three maps.
+
+![Grand Bellhaven after one hit on each of its 192 properties](docs/vista/damaged.png)
+
+[View the city](docs/vista/gallery.html) · [Controls](docs/vista/play.md) · [Measurements and reproduction](docs/vista/results.md)
+
+Press **Y** to select a warship and frame a building. Right-click to fire, then try another wing. Press **Home** to zoom out. In large districts, the renderer keeps the distant model and restores detailed interiors from recorded impacts as you zoom back in. **L** repairs the city.
+
+## Earlier release · Arc
 
 Run **build/arc/Farwater.exe** or extract **build/Farwater-Arc-Windows-x64.zip**. Press **Y** to frame the first multi-wing building with a warship selected. Right-click near a corner, let the dust clear and aim at an adjacent support. Use **1**, **2** and **3** to switch cities. **L** repairs the current city.
 
