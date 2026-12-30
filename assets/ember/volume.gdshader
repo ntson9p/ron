@@ -14,9 +14,11 @@ vec4 envelope(float frame){
     float age=frame*(.021+.0009*frame);
     float carry=age-(1.-exp(-2.6*age))/2.6;
     float growth=max(.025,1.-exp(-6.*age));
-    float spread=.14*log(1.+1.25*carry);
-    vec2 size=vec2(growth+spread,growth+.017*carry);
-    vec2 base=shade?vec2(.5,.5+.028*carry):vec2(.5,.72-.045*carry);
+    float spread=.16*log(1.+1.25*carry);
+    // Stretch the rising head about the impact point. Both the smoke
+    // and its projected shadow retain a fixed pivot between samples.
+    vec2 size=vec2(growth+spread,growth+.15*carry);
+    vec2 base=shade?vec2(.5):vec2(.5,.72);
     return vec4(size,base);
 }
 vec4 frame_map(vec4 src,vec4 dst){
@@ -51,7 +53,7 @@ void fragment(){
     if(info.y<0.)p.x=1.-p.x;
     // Small turbulent scales ride up through the larger, simulated lobes.
     float age=info.x*(.021+.0009*info.x);
-    vec2 flow=p+vec2(0.,.047)*age;
+    vec2 flow=p+vec2(0.,.05*smoothstep(0.,.36,.72-p.y))*age;
     float contrast=0.;
     if(!shade){
         vec3 eddy=texture(noise_tex,flow*.087).rgb-.5;

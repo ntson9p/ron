@@ -61,9 +61,6 @@ internal partial class Battle
             chunks=new(app,mesh.Mesh(Surface("chip")),3800,"Clods and shrapnel");
         }
         static float Cell(float age)=>Math.Clamp((Sqrt(.021f*.021f+.0036f*age)-.021f)/.0018f,0,63);
-        // Mirrored volumes share one wind in map coordinates. Newly released
-        // smoke takes a short time to pick it up, then moves at steady speed.
-        static Vector3 Wind(float age)=>new Vector3(25,0,4)*(age-(1-Exp(-3*age))/3);
         void Volume(int kind,Vector3 origin,float age,float w,bool flip=false,float white=0,float alpha=1){
             if(age<0||age>4.85f||alpha<.005f)return;
             var v=new Color(Cell(age),flip?-1:1,white,alpha);
@@ -120,7 +117,7 @@ internal partial class Battle
                         var f=Path(u);
                         if(f.Y<0)continue;
                         float w=(2.6f+delay*37)*size*(.72f+.62f*Abs(Sin(i*18.7f+j*3.71f)));
-                        f+=new Vector3(17*delay,delay*14+Sin(j*.83f+i)*w*.18f,0);
+                        f+=Vector3.Up*(delay*14+Sin(j*.83f+i)*w*.18f);
                         var c=i<3?Bone:i<6?C("cdb598"):Coal;
                         Dust(f,w*1.12f,w,c,(1-delay*1.7f)*Sat(1.43f-t)*.82f,skew+j*.015f);
                     }
@@ -192,7 +189,9 @@ internal partial class Battle
             float fire=b.Style==1?1:b.Style==2?.64f:.44f;
             float shine=Exp(-age*(b.Style==1?7:12));
             if(lamp<5)lights[lamp]=new(p.X,p.Y+40,p.Z,fire*(4.1f*shine+.58f*Exp(-age*3)));
-            Volume(b.Style,p+Wind(age),age,w,b.Mirror);
+            // The baked particles move relative to this fixed impact point.
+            // Translating the whole card also drags its foot and shadow.
+            Volume(b.Style,p,age,w,b.Mirror);
             if(age<.82f){
                 var heart=p+Vector3.Up*w*(.035f+.085f*(1-Exp(-age*8)))+Eye.Z*w*.14f;
                 float bloom=w*(.41f+.46f*(1-Exp(-age*22)));
@@ -218,7 +217,7 @@ internal partial class Battle
                 for(int j=0;j<24;j++){
                     float a=j*2.4f+b.Seed;
                     float u=.63f+.26f*Sin(2.25f*j),f=1-Exp(-age*4.5f);
-                    var q=p+new Vector3(Cos(a),.11f,Sin(a))*(u*w*.38f*f)+Wind(age)*.5f;
+                    var q=p+new Vector3(Cos(a),.11f,Sin(a))*(u*w*.38f*f);
                     float d=(.028f+age*.19f)*w;
                     Dust(q,d,d*.53f,C("d3b38a"),.31f*(1-age*.53f),u,.86f);
                 }
@@ -240,7 +239,7 @@ internal partial class Battle
                 float a=t-(.32f+j*.405f+.054f*Sin(key*7));
                 if(a<=0||a>=3.8f)continue;
                 float lift=63*a-7*(1-Exp(-3*a));
-                var from=p+Wind(a)+new Vector3(7*Sin(key),6+lift,6*Cos(key*3));
+                var from=p+new Vector3(7*Sin(key),6+lift,6*Cos(key*3));
                 float width=87+52*a+22*Log(1+2*a)+9*Sin(key*4);
                 float alpha=.68f*Sat(a*2.2f)*Sat((3.8f-a)*.8f)*fade*Sat((15-j)*.32f);
                 Volume(1,from,1.14f+.76f*a,width,shot.Mirror,-.23f,alpha);
@@ -248,12 +247,12 @@ internal partial class Battle
             for(int j=0;j<9;j++){
                 float a=(t+.17f*j)%.76f;
                 var from=p+new Vector3(29*Sin(shot.Seed+j*73),19+a*19,19*Cos(7*j));
-                Volume(1,from+Wind(a),a,50+18*Sin(71*j),j%2==1,0,fade*Sat(2.28f-3*a));
+                Volume(1,from,a,50+18*Sin(71*j),j%2==1,0,fade*Sat(2.28f-3*a));
                 Light(from+Vector3.Up*14,51,Amber,.4f*heat);
             }
             for(int j=0;j<37;j++){
                 float a=(t*1.21f+j*.173f)%1;
-                var tip=p+new Vector3(24*Sin(j*17)+a*39,36+137*a,22*Cos(j*23)+a*27);
+                var tip=p+new Vector3((24+a*12)*Sin(j*17),36+137*a,(22+a*10)*Cos(j*23));
                 Line(tip,tip-Vector3.Up*(4+4*Sin(j)),1.45f,Tint(Amber,fade*(1-a)));
             }
         }
@@ -281,7 +280,7 @@ internal partial class Battle
                 Muzzle(83,128,767,362,5.94f);
                 if(clock>2.32f&&clock<4.1f){
                     float a=clock-2.32f;
-                    Volume(2,OnGround(631,407)+Vector3.Up*18+Wind(a),a*1.62f,197,false,1,Sat(1.42f-a));
+                    Volume(2,OnGround(631,407)+Vector3.Up*18,a*1.62f,197,false,1,Sat(1.42f-a));
                 }
             }
             foreach(var m in shadows)m.Flush();
@@ -301,13 +300,13 @@ internal partial class Battle
             if(x==929&&u<3.2f)for(int j=0;j<87;j++){
                 float k=j/87f,spent=t-k*.5f;
                 if(spent<0||spent>1.1f)continue;
-                var pos=p.Lerp(target,k)+new Vector3(16*spent,spent*(17+6*Sin(j*6.39f)),3*Sin(2*j));
+                var pos=p.Lerp(target,k)+new Vector3(0,spent*(17+6*Sin(j*6.39f)),3*Sin(2*j));
                 float opacity=1-spent/1.1f;
                 Dust(pos-Vector3.Up*3,9+20*spent,7+12*spent,C("938579"),.72f*opacity,k);
                 Dust(pos,10+15*spent,6+12*spent,C("faf6ef"),opacity,k);
             }
             Light(p,107,Bone,1.43f*Exp(-13*t));
-            Volume(2,p+Wind(t),t*2,x==228?292:194,false,.94f,.89f*Sat(1.26f-t));
+            Volume(2,p,t*2,x==228?292:194,false,.94f,.89f*Sat(1.26f-t));
         }
     }
 }

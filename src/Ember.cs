@@ -186,21 +186,29 @@ internal partial class Battle
             if(i==391)Capture("roof");
             if(i==393){clock=6;Draw();Verify(clouds.All(m=>m.Node.Multimesh.VisibleInstanceCount==0),"spent clouds released");}
             if(i==394){
-                // Compare both mirror choices at normal and slow playback
-                // increments, including the handoff between baked frames.
-                Reset(false);
-                foreach(bool flip in new[]{false,true})
-                    bursts.Add(new(Vector3.Zero,0,0,500,81,flip));
-                clock=.77f;
-                float x=0,cell=0;
-                foreach(float dt in new[]{1/30f,.22f/60,1/30f}){
-                    Step(dt);Draw();
-                    var instances=clouds[0].Node.Multimesh;
-                    var first=instances.GetInstanceTransform(0).Origin;
-                    var other=instances.GetInstanceTransform(1).Origin;
-                    float sample=instances.GetInstanceCustomData(0).R;
-                    Verify(first.IsEqualApprox(other)&&first.X>x&&sample>cell,"both orientations advance downwind");
-                    x=first.X;cell=sample;
+                // Exercise the actual transforms, including a raised impact.
+                // Two equally drifting cards would pass a mirror-only check.
+                var hit=new Vector3(507,37,241);
+                for(int style=0;style<3;style++){
+                    bool anchored=true;
+                    foreach(bool flip in new[]{false,true}){
+                        Reset(false);
+                        bursts.Add(new(hit,0,style,500,81,flip));
+                        float cell=0;
+                        foreach(float dt in new[]{.13f,1/30f,.22f/60,.65f,1f,1.2f,.8f}){
+                            Step(dt);Draw();
+                            var main=clouds[style].Node.Multimesh;
+                            var shadow=shadows[style].Node.Multimesh;
+                            float sample=main.GetInstanceCustomData(0).R;
+                            anchored&=main.VisibleInstanceCount>0&&shadow.VisibleInstanceCount>0&&sample>cell;
+                            anchored&=Abs(main.GetInstanceTransform(0).Origin.X-hit.X)<.01f;
+                            anchored&=Abs(shadow.GetInstanceTransform(0).Origin.X-hit.X-hit.Y*.43f)<.01f;
+                            for(int j=1;j<main.VisibleInstanceCount;j++)
+                                anchored&=Abs(main.GetInstanceTransform(j).Origin.X-hit.X)<=30;
+                            cell=sample;
+                        }
+                    }
+                    Verify(anchored,$"effect {style} advances with fixed smoke and shadow origins");
                 }
             }
             if(i==395){Home();Reset(true);Verify(demo&&clock==0&&bursts.Count==7,"replay");GD.Print("ALL EMBER CHECKS PASSED");app.FinishGame();return;}

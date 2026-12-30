@@ -54,7 +54,9 @@ class Plume {
         float x=(.5f+p.X)*W, y=(.72f-p.Y*up+p.Z*view)*W, z=p.Z*W+D*.5f;
         float rr=r*W;
         float scale=1/(.46f+1.2f*r);
-        float ox=seed*29+t*5,oy=seed*97-t*8,oz=seed*64+t*2;
+        // Advect detail locally. A shared sideways texture velocity makes
+        // even a stationary plume seem to slide across the ground.
+        float ox=seed*29+t*3*Cos(seed*37),oy=seed*97-t*8,oz=seed*64+t*2;
         float ir=1/(rr*rr);
         int z0=MaxI(1,(int)(z-rr)),z1=MinI(D-2,(int)(z+rr));
         for(int k=z0;k<=z1;k++){
@@ -90,7 +92,6 @@ class Plume {
         rng=new Random(13843+style*461);
         float force=1-Exp(-t*6),size=1-Exp(-t*11);
         // Integrated response to buoyancy and entrainment after the impulse.
-        // Advection by the wind happens in world space, after mirroring.
         float carry=t-(1-Exp(-2.6f*t))/2.6f;
         float mixing=Log(1+1.25f*carry);
         float smoke=Exp(-t*.42f)*(1-Curve((t-2.55f)/2.33f));
@@ -110,14 +111,16 @@ class Plume {
             float seed=R(),fat=.78f+R()*.52f;
             // One outward trajectory per stream. Never offset the axes by
             // a shared phase, which makes even opposite jets fold together.
-            float reach=l*(grow+(.14f+.105f*seed)*mixing);
-            float rise=.042f+.018f*seed;
-            var tip=radial*reach+new Vector3(style==0?.073f*grow:0,
-                h*grow+.021f*carry,0);
+            float reach=l*(grow+(.165f+.105f*seed)*mixing);
+            var tip=radial*reach+Vector3.UnitY*(h*grow);
+            float buoyancy=.060f+.019f*seed;
             int n=style==1?7:15;
             for(int j=0;j<n;j++){
                 float q=(j+R())/n;
-                Vector3 p=tip*q+Vector3.UnitY*(rise*carry+.012f*force);
+                // The foot stays at the blast site. The rising head pulls a
+                // slower, thinning stem behind it, with no bulk translation.
+                float lift=buoyancy*q*(1.65f-.65f*q)*carry;
+                Vector3 p=tip*q+Vector3.UnitY*(lift+.012f*force);
                 float width=style==0?.034f:style==1?.069f:.023f;
                 float r=width*(.62f+R()*.60f)*fat*size*(1.14f-q*.45f)+.006f*t+.003f*mixing;
                 p+=new Vector3(J(),J(),J())*(r*.53f);
@@ -229,7 +232,7 @@ class Plume {
     // Measure the rendered cloud, including occlusion and fading. Centre
     // each scanline independently so leaning in the wind cannot hide a pinch.
     struct Profile {
-        double mass,height,variance;
+        double mass,height,variance,xMoment,footMass,footMoment;
         public void AddRow(ReadOnlySpan<byte> row,int y){
             double m=0,x1=0,x2=0;
             for(int x=0;x<W;x++){
@@ -237,25 +240,34 @@ class Plume {
                 m+=a;x1+=a*x;x2+=a*x*x;
             }
             if(m==0)return;
-            mass+=m;height+=m*y;
+            mass+=m;height+=m*y;xMoment+=x1;
+            // Track the base separately in a fixed band around the .72 pivot.
+            if(y>=333&&y<=393){footMass+=m;footMoment+=x1;}
             variance+=x2-x1*x1/m;
         }
         public double Width=>Math.Sqrt(variance/mass);
+        public double X=>xMoment/mass;
+        public double FootX=>footMoment/footMass;
         public double Y=>height/mass;
     }
     static void CheckMotion(int style,Profile[] frames){
         // After the initial impulse, before the soft tail loses opacity.
         double peak=0,contraction=0;
+        double left=W,right=0,footLeft=W,footRight=0;
         for(int i=16;i<=48;i++){
             var f=frames[i];
             if(!(f.Width>0 && f.Y<frames[i-1].Y))
                 throw new InvalidDataException($"Atlas {style} stopped rising at frame {i}");
+            left=Math.Min(left,f.X);right=Math.Max(right,f.X);
+            footLeft=Math.Min(footLeft,f.FootX);footRight=Math.Max(footRight,f.FootX);
+            if(!(right-left<W*.02 && footRight-footLeft<W*.025 && Math.Abs(f.FootX-W*.5)<W*.04))
+                throw new InvalidDataException($"Atlas {style} drifted away from its source at frame {i}");
             peak=Math.Max(peak,f.Width);
             contraction=Math.Max(contraction,1-f.Width/peak);
             if(contraction>.06)
                 throw new InvalidDataException($"Atlas {style} pinched {contraction:P1} at frame {i}");
         }
-        Console.WriteLine($"PASS {style} rising plume, maximum width loss {contraction:P1}");
+        Console.WriteLine($"PASS {style} rising plume, maximum width loss {contraction:P1}, horizontal range {right-left:F1} texels, foot {footRight-footLeft:F1}");
     }
     // Check representative frames and shadows without overwriting the
     // shipped atlases. Mismatches include the exact row for diagnosis.
