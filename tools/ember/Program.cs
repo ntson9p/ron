@@ -88,8 +88,12 @@ class Plume {
     void Simulate(int style,int frame){
         kind=style;t=.021f*frame+.0009f*frame*frame;
         rng=new Random(13843+style*461);
-        float force=1-Exp(-t*6),size=1-Exp(-t*11),wind=.043f*t;
-        float smoke=Exp(-t*.39f)*(1-Curve((t-2.55f)/2.33f));
+        float force=1-Exp(-t*6),size=1-Exp(-t*11);
+        // Integrated response to buoyancy and entrainment after the impulse.
+        // Advection by the wind happens in world space, after mirroring.
+        float carry=t-(1-Exp(-2.6f*t))/2.6f;
+        float mixing=Log(1+1.25f*carry);
+        float smoke=Exp(-t*.42f)*(1-Curve((t-2.55f)/2.33f));
         float fire=1-Curve((t-.16f)/.98f);
         // Dense, ascending jets with slow entrainment. A new seed is only
         // chosen per particle. Children stay attached as the column rolls.
@@ -100,24 +104,33 @@ class Plume {
             float l=outward*(.24f+.88f*R());
             float h=(style==0?.54f:style==1?.34f:.41f)*(.43f+.58f*R());
             if(i==0){h=style==0?.56f:.42f;l=.015f;}
-            var v=new Vector3(l*Cos(theta)+(style==0?.073f:0),h,l*Sin(theta)*.82f);
+            var radial=new Vector3(Cos(theta),0,Sin(theta)*.82f);
             float speed=4+R()*4;
             float grow=1-Exp(-speed*t);
             float seed=R(),fat=.78f+R()*.52f;
+            // One outward trajectory per stream. Never offset the axes by
+            // a shared phase, which makes even opposite jets fold together.
+            float reach=l*(grow+(.14f+.105f*seed)*mixing);
+            float rise=.042f+.018f*seed;
+            var tip=radial*reach+new Vector3(style==0?.073f*grow:0,
+                h*grow+.021f*carry,0);
             int n=style==1?7:15;
             for(int j=0;j<n;j++){
                 float q=(j+R())/n;
-                float drift=.029f*q*Sin(t*2+theta);
-                Vector3 p=v*(grow*q)+new Vector3(wind*(.4f+q)+drift, (.044f+.036f*q)*t,.017f*q*Sin(t*2.4f-theta));
+                Vector3 p=tip*q+Vector3.UnitY*(rise*carry+.012f*force);
                 float width=style==0?.034f:style==1?.069f:.023f;
-                float r=width*(.62f+R()*.60f)*fat*size*(1.14f-q*.45f)+.0095f*t;
+                float r=width*(.62f+R()*.60f)*fat*size*(1.14f-q*.45f)+.006f*t+.003f*mixing;
                 p+=new Vector3(J(),J(),J())*(r*.53f);
                 float temp=style==1?fire*(.28f+1.11f*R()):style==2?Max(0,1.07f-t*1.15f)*(.32f+R()):.35f*Max(0,1-3*t);
-                Puff(p,r,smoke*(.5f+.62f*R()),temp,seed+j*.119f);
+                float density=smoke*Exp(-.38f*(1-q)*carry);
+                Puff(p,r,density*(.5f+.62f*R()),temp,seed+j*.119f);
                 for(int b=0;b<(style==1?4:2);b++){
-                    float a=R()*Tau+t*1.53f;
-                    Vector3 o=new Vector3(Cos(a),Sin(a),J());
-                    Puff(p+o*r*.77f,r*(.31f+.38f*R()),smoke*.76f,temp*(.5f+R()*.81f),R());
+                    // Local, finite curls. Neighbouring lobes do not all
+                    // orbit at one rate or reverse the parent stream.
+                    float phase=R()*Tau,side=J();
+                    float a=phase+side*2.9f*(1-Exp(-(.68f+seed)*t));
+                    var o=radial*Cos(a)+Vector3.UnitY*Sin(a)+new Vector3(-radial.Z,0,radial.X)*side;
+                    Puff(p+o*r*.77f,r*(.31f+.38f*R()),density*.76f,temp*(.5f+R()*.81f),R());
                 }
             }
         }
@@ -129,7 +142,7 @@ class Plume {
             for(int j=0;j<16;j++){
                 float f=(j+.8f)/16;
                 var p=head*f*(1-Exp(-t*9));
-                p.Y-=.11f*t*t*f;p.X+=wind;
+                p.Y-=.11f*t*t*f;
                 float r=(.003f+.014f*(1-f))*(.6f+R()*.9f)*size+.004f*t;
                 Puff(p+new Vector3(J(),J(),J())*r*.54f,r,.86f*(1-Curve((t-.24f)/.92f)),kind==1?fire*.72f:.05f,R());
             }
@@ -152,7 +165,7 @@ class Plume {
         // Low rolling cloud where the blast meets the terrain.
         for(int i=0;i<45;i++){
             float a=Tau*R(),d=(.08f+.17f*R())*force;
-            var p=new Vector3(d*Cos(a)+wind,R()*.047f*force+.026f*t,d*Sin(a)*.76f);
+            var p=new Vector3(d*Cos(a),R()*.047f*force+.026f*t,d*Sin(a)*.76f);
             Puff(p,(.025f+.043f*R())*size+.011f*t,.15f*smoke*Exp(-.8f*t),.36f*fire,R());
         }
     }
@@ -213,17 +226,51 @@ class Plume {
             shadow[ix]=Byte((1-Exp(-shade[i]*1.1f))*(1-Curve((t-2.4f)/2.4f)));
         }
     }
+    // Measure the rendered cloud, including occlusion and fading. Centre
+    // each scanline independently so leaning in the wind cannot hide a pinch.
+    struct Profile {
+        double mass,height,variance;
+        public void AddRow(ReadOnlySpan<byte> row,int y){
+            double m=0,x1=0,x2=0;
+            for(int x=0;x<W;x++){
+                double a=row[x*4+3];
+                m+=a;x1+=a*x;x2+=a*x*x;
+            }
+            if(m==0)return;
+            mass+=m;height+=m*y;
+            variance+=x2-x1*x1/m;
+        }
+        public double Width=>Math.Sqrt(variance/mass);
+        public double Y=>height/mass;
+    }
+    static void CheckMotion(int style,Profile[] frames){
+        // After the initial impulse, before the soft tail loses opacity.
+        double peak=0,contraction=0;
+        for(int i=16;i<=48;i++){
+            var f=frames[i];
+            if(!(f.Width>0 && f.Y<frames[i-1].Y))
+                throw new InvalidDataException($"Atlas {style} stopped rising at frame {i}");
+            peak=Math.Max(peak,f.Width);
+            contraction=Math.Max(contraction,1-f.Width/peak);
+            if(contraction>.06)
+                throw new InvalidDataException($"Atlas {style} pinched {contraction:P1} at frame {i}");
+        }
+        Console.WriteLine($"PASS {style} rising plume, maximum width loss {contraction:P1}");
+    }
     // Check representative frames and shadows without overwriting the
     // shipped atlases. Mismatches include the exact row for diagnosis.
     static void Verify(int style,byte[] small,byte[] smallShadow){
         using var file=File.OpenRead($"assets/ember/vol{style}.dat");
         using var decoder=new BrotliStream(file,CompressionMode.Decompress);
+        var profiles=new Profile[64];
         void Compare(byte[] sample,int width,int channels){
             var row=new byte[width*8*channels];
             int size=width*channels;
             int[] frames={5,11,18,31};
             for(int i=0;i<width*8;i++){
                 decoder.ReadExactly(row);
+                if(channels==4)for(int tile=0;tile<8;tile++)
+                    profiles[i/W*8+tile].AddRow(row.AsSpan(tile*size,size),i%W);
                 for(int k=0;k<frames.Length;k++){
                     int frame=frames[k];
                     if(i/width!=frame/8)continue;
@@ -234,6 +281,7 @@ class Plume {
             }
         }
         Compare(small,W,4);Compare(smallShadow,S,1);
+        CheckMotion(style,profiles);
         if(decoder.ReadByte()!=-1)throw new InvalidDataException("Unexpected volume data");
         Console.WriteLine($"PASS {style} color, opacity and shadows");
     }

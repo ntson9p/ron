@@ -185,6 +185,24 @@ internal partial class Battle
             if(i==389){Reset(false);Fire(new(1199,341),2);clock=.28f;zoom=1.9f;focus=new(1120,358);}
             if(i==391)Capture("roof");
             if(i==393){clock=6;Draw();Verify(clouds.All(m=>m.Node.Multimesh.VisibleInstanceCount==0),"spent clouds released");}
+            if(i==394){
+                // Compare both mirror choices at normal and slow playback
+                // increments, including the handoff between baked frames.
+                Reset(false);
+                foreach(bool flip in new[]{false,true})
+                    bursts.Add(new(Vector3.Zero,0,0,500,81,flip));
+                clock=.77f;
+                float x=0,cell=0;
+                foreach(float dt in new[]{1/30f,.22f/60,1/30f}){
+                    Step(dt);Draw();
+                    var instances=clouds[0].Node.Multimesh;
+                    var first=instances.GetInstanceTransform(0).Origin;
+                    var other=instances.GetInstanceTransform(1).Origin;
+                    float sample=instances.GetInstanceCustomData(0).R;
+                    Verify(first.IsEqualApprox(other)&&first.X>x&&sample>cell,"both orientations advance downwind");
+                    x=first.X;cell=sample;
+                }
+            }
             if(i==395){Home();Reset(true);Verify(demo&&clock==0&&bursts.Count==7,"replay");GD.Print("ALL EMBER CHECKS PASSED");app.FinishGame();return;}
             Draw();
         }
