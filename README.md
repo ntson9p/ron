@@ -1,4 +1,12 @@
-# Farwater · Vista
+# Farwater · Ember
+
+Launch **build/ember/Ember.cmd** or extract **build/Farwater-Ember-Windows-x64.zip** and open **Ember.cmd** in the Farwater folder. The range starts with a short, loud crossfire demonstration with bright flashes. Press **C** to clear the range, choose **1**, **2** or **3**, and click a target. Use **Tab** for slow motion, **Space** to pause and **R** to replay. **Farwater.exe** alone starts the original cities.
+
+![Sand, fuel and masonry explosions in the desert crossing](docs/ember/crossfire.png)
+
+[Review the sequence](docs/ember/index.html) · [Watch the film](docs/ember/Ember.mp4) · [Controls](docs/ember/play.md) · [How the effects work and test results](docs/ember/effects.md)
+
+## Earlier release · Vista
 
 Run **build/vista/Grand Bellhaven.cmd** or extract **build/Farwater-Vista-Windows-x64.zip** and open **Grand Bellhaven.cmd** in the Farwater folder. The larger city has 192 independently damageable properties. **Farwater.exe** opens Port Azure and keeps the original three maps.
 

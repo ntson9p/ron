@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Ember · Farwater</title>
+<style>
+:root{color-scheme:dark;--paper:#f1e3ca;--ink:#1a1b18;--gold:#ffbf75;--dull:#bfb8a9}
+*{box-sizing:border-box}
+body{background:#101211;color:var(--paper);font:15px/1.5 "Segoe UI",sans-serif;margin:0;padding:clamp(14px,3vw,44px);max-width:1520px;margin-inline:auto}
+header,.bar,nav,footer{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+header{margin-bottom:16px}
+h1{font:normal clamp(36px,4vw,62px) Georgia,serif;margin:0;letter-spacing:-.035em}
+h1 span{color:var(--dull);font-size:.52em;margin-left:.55em;letter-spacing:0}
+small{letter-spacing:.22em;font-size:11px;color:var(--gold);font-weight:600}
+header p{max-width:28em;margin:0;color:var(--dull)}
+video{width:100%;display:block;object-fit:contain;aspect-ratio:1366 / 768;background:#161715;max-height:73vh}
+.bar{padding:15px 0 18px;border-bottom:1px solid #413e36}
+button{letter-spacing:.01em;font:inherit;cursor:pointer;border:1px solid #5c5242;border-radius:4px;padding:8px 13px;background:var(--ink);color:var(--paper)}
+button:hover,button[aria-pressed=true]{background:#ffc077;color:#251e13}
+time{color:var(--gold);font:14px Consolas,monospace;margin-right:4px}
+a{color:var(--gold);text-decoration:none}
+footer{margin-top:14px;color:var(--dull)}
+a:hover{text-decoration:underline}
+:focus-visible{outline:3px solid #f6c276;outline-offset:3px}
+@media(max-width:600px){h1 span{display:block;margin:0}button{font-size:13px;padding:8px}}
+</style>
+<header><div><small>FARWATER &nbsp; / &nbsp; EFFECTS STUDY</small><h1>Ember<span>Desert crossing</span></h1></div>
+<p>Play the 11.8-second sequence or choose a moment to inspect. The video contains bright flashes and sudden loud effects.</p></header>
+<video controls playsinline preload="metadata" poster="crossfire.png" src="Ember.mp4"></video>
+<div class="bar">
+<nav aria-label="Inspect a moment">
+<button data-frame="0">Before impact</button>
+<button data-frame="67">Sand jets</button>
+<button data-frame="84">Crossfire</button>
+<button data-frame="100">Smoke</button>
+<button data-frame="174">Fuel fire</button>
+<button data-frame="269">Aftermath</button>
+</nav>
+<nav aria-label="Playback">
+<button data-step="-1" aria-label="Previous frame">−1 frame</button>
+<button data-step="1" aria-label="Next frame">+1 frame</button>
+<button id="slow" aria-pressed="false">¼ speed</button>
+</nav></div>
+<footer>
+<div>Windows release &nbsp; · &nbsp; 1366 × 768 &nbsp; · &nbsp; 30 fps recording</div>
+<nav aria-label="Files"><a href="crossfire.png">Full-size still ↗</a><a href="roof.png">Rooftop test ↗</a><a href="Ember.mp4" download>Save film ↓</a></nav>
+</footer>
+<script>
+const movie=document.querySelector('video')
+function seek(frame){
+  movie.pause()
+  movie.currentTime=(Math.max(0,Math.min(353,frame))+.1)/30
+}
+for(const b of document.querySelectorAll('button[data-frame]'))b.onclick=()=>seek(Number(b.dataset.frame))
+for(const b of document.querySelectorAll('button[data-step]'))b.onclick=()=>seek(Math.floor(movie.currentTime*30)+Number(b.dataset.step))
+const slow=document.getElementById('slow')
+slow.onclick=()=>{
+  movie.playbackRate=movie.playbackRate===1?.25:1
+  slow.setAttribute('aria-pressed',movie.playbackRate!==1)
+}
+</script>
+</html>
