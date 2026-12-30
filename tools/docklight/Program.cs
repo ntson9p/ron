@@ -142,6 +142,36 @@ class Program
     }
 
     const int Rays=9,Hemisphere=36;
+    // Height in the direct sun's projection. Keep vegetation and permanent
+    // props in this layer, even when a damaged facade no longer casts shade.
+    static void PermanentSun(BinaryWriter w)
+    {
+        const int side=1536;
+        var movable=new Dictionary<int,List<(int From,int To)>>();
+        using(var lots=new BinaryReader(File.OpenRead(Path.Combine(destination,$"lots{port}.dat")))){
+            while(lots.BaseStream.Position<lots.BaseStream.Length){
+                int group=lots.ReadInt32(),offset=lots.ReadInt32(),count=lots.ReadInt32();
+                lots.ReadBytes(24);
+                if(!movable.ContainsKey(group))movable[group]=new();
+                movable[group].Add((offset,offset+count));
+            }
+        }
+        Array.Fill(depth,0f,0,side*side);
+        V Project(V v)=>new(v.X-.98f*v.Z+160,v.Y+.185f*v.Z+48,v.Z);
+        foreach(var part in parts.Where(p=>p.Site is >=13 and <100)){
+            var ranges=movable.GetValueOrDefault(part.Site);
+            for(int i=0;i<part.Faces.Length;i++){
+                if(ranges!=null&&ranges.Any(r=>r.From<=i&&i<r.To))continue;
+                var f=part.Faces[i];
+                var a=Project(f.A);var b=Project(f.B);var c=Project(f.C);
+                Triangle(a,b,c,side);
+                if(f.C!=f.D)Triangle(a,c,Project(f.D),side);
+            }
+        }
+        var heights=new byte[side*side];
+        for(int i=0;i<heights.Length;i++)heights[i]=(byte)Math.Clamp((int)Round(depth[i]*1.25f),0,255);
+        w.Write(0x314E5553);w.Write(side);w.Write(heights);
+    }
     static void Save()
     {
         Directory.CreateDirectory("assets/dock");
@@ -176,7 +206,7 @@ class Program
                 w.Write((f.X+f.W-.5f)/Width);w.Write((f.Y+f.H-.5f)/height);
             }
         }
-        if(port!=null){w.Write(trees);return;}
+        if(port!=null){w.Write(trees);PermanentSun(w);return;}
         const int N=864;
         texels=new Sample[N*N];
         foreach(var s in stages)

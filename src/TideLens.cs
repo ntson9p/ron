@@ -10,11 +10,11 @@ internal partial class Battle
 {
     internal partial class Tide
     {
-        enum Option {Reflection, Ripples, Glints, Focus, Daylight, Glow, Edge, Evening, AntiAlias, Clouds, Shadows, Sorties}
-        const int EcoPreset=12,FullPreset=13;
-        static readonly string[] labels=["Water reflections","Ship ripples","Sun on waves","Depth of field","Daylight contrast","Highlight bloom","Vignette","Sunset lighting","2× anti-aliasing","Drifting clouds","Cloud shadows","Carrier battle"];
-        static readonly string[] info=["Ships and the shoreline","Expanding wakes","Moving highlights","Focus at screen center","Shadows and color","Soft light spill","Darken frame edges","Warm late-day tones","Smooth geometry","Wind and sunlit mist","Shade land, roofs and sea","Port Azure only"];
-        static readonly bool[] defaults=[true,true,true,true,true,true,true,false,true,true,true,true];
+        enum Option {Reflection, Ripples, Glints, Focus, Daylight, Glow, Edge, Evening, AntiAlias, Clouds, Shadows, Sorties, BreachLight}
+        const int EcoPreset=13,FullPreset=14;
+        static readonly string[] labels=["Water reflections","Ship ripples","Sun on waves","Depth of field","Daylight contrast","Highlight bloom","Vignette","Sunset lighting","2× anti-aliasing","Drifting clouds","Cloud shadows","Carrier battle","Breach sunlight"];
+        static readonly string[] info=["Ships and the shoreline","Expanding wakes","Moving highlights","Focus at screen center","Shadows and color","Soft light spill","Darken frame edges","Warm late-day tones","Smooth geometry","Wind and sunlit mist","Shade land, roofs and sea","Port Azure only","Relight broken buildings"];
+        static readonly bool[] defaults=[true,true,true,true,true,true,true,false,true,true,true,true,true];
         readonly bool[] settings=(bool[])defaults.Clone();
         bool On(Option opt)=>settings[(int)opt];
         bool panel;
@@ -31,6 +31,7 @@ internal partial class Battle
             if(!automated&&config.Load(ConfigFileName)==Error.Ok)
                 for(int i=0;i<settings.Length;i++)settings[i]=config.GetValue("effects",((Option)i).ToString(),settings[i]).AsBool();
             if(args.Contains("--economy"))Preset(false);
+            if(args.Contains("--baked-only"))settings[(int)Option.BreachLight]=false;
             if(args.Contains("--clear"))settings[(int)Option.Sorties]=false;
             mirror=new SubViewport{Name="SeaMirror",Size=new(832,468),TransparentBg=true,
                 RenderTargetUpdateMode=SubViewport.UpdateMode.Disabled,HandleInputLocally=false};
@@ -54,7 +55,8 @@ internal partial class Battle
             Quality();
         }
         void Preset(bool full){
-            for(int i=0;i<(int)Option.Sorties;i++)settings[i]=full?defaults[i]:i==(int)Option.Ripples;
+            for(int i=0;i<settings.Length;i++)
+                if(i!=(int)Option.Sorties)settings[i]=full?defaults[i]:i==(int)Option.Ripples;
         }
         void Change(int index){
             if(index==EcoPreset||index==FullPreset)Preset(index==FullPreset);
@@ -70,6 +72,7 @@ internal partial class Battle
             }
         }
         void Quality(){
+            sunDirty=true;
             economy=!On(Option.AntiAlias);
             app.GetViewport().Msaa3D=economy?Viewport.Msaa.Disabled:Viewport.Msaa.Msaa2X;
             sea.SetShaderParameter("reflect_sea",On(Option.Reflection));
@@ -136,8 +139,8 @@ internal partial class Battle
             internal void ClickPanel(Vector2 pos){
                 var p=pos/U-new Vector2(W/2-248,H/2-342);
                 if(p.X<0||p.X>496||p.Y<0||p.Y>684||p.Y<62&&p.X>429){Game.panel=false;return;}
-                if(p.Y>=76&&p.Y<604){
-                    int i=(int)(p.Y-76)/44;
+                if(p.Y>=76&&p.Y<76+41*labels.Length){
+                    int i=(int)(p.Y-76)/41;
                     Game.Change(i);
                 }else if(p.Y>620&&p.Y<666)Game.Change(p.X<248?EcoPreset:FullPreset);
             }
@@ -149,9 +152,9 @@ internal partial class Battle
                 Text("G   /   Esc",x+406,y+37,14,brass);
                 Text("Applies immediately     ·     Saved on this PC",x+25,y+62,13,jade);
                 for(int i=0;i<labels.Length;i++){
-                    float v=y+76+44*i;
+                    float v=y+76+41*i;
                     bool on=Game.settings[i];
-                    if(new Rect2(x,v,496,44).HasPoint(Game.mouse/U))DrawRect(new(x+9,v,478,44),C("305157"));
+                    if(new Rect2(x,v,496,41).HasPoint(Game.mouse/U))DrawRect(new(x+9,v,478,41),C("305157"));
                     Line(x+19,v,x+476,v,C("59707488"));
                     Text(labels[i],x+24,v+27,15,paper);
                     Text(info[i],x+193,v+27,13,jade);

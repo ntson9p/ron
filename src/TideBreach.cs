@@ -76,6 +76,7 @@ internal partial class Battle
             public readonly List<Vector3> Surface=new();
             public float Intact;
             public float StruckAt;
+            public SunTile Sun;
             public readonly Dictionary<int,Loss[]> Failures=new();
             public readonly List<Fall> Falling=new();
             public ArrayMesh Mesh;
@@ -408,6 +409,7 @@ internal partial class Battle
                 result.Falling.RemoveAll(piece=>piece.Count<4);
                 result.IndexFaces();
                 Reduce(result);
+                result.Sun=SunTile.Bake(result.Surface);
                 result.Intact=Math.Clamp(remaining/Max(1,original),0,1);
                 return result;
             }

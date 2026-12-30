@@ -225,6 +225,7 @@ internal partial class Battle
                     var wall=port.Walls[s.Id]=s.PendingWall;s.PendingWall=null;
                     ClearFalling(s);
                     wall.StruckAt=r.Born+r.Duration;
+                    sunDirty=true;
                     var debris=wall.Falling.OrderByDescending(p=>p.Count).Take(12).ToArray();
                     port.Breaches.Add(new(r.Hit,wall.StruckAt,r,wall.Chips,debris));
                     wall.Chips=null;

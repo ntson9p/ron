@@ -32,6 +32,7 @@ internal partial class Battle
             public Remnant PendingWall;
             public readonly List<MeshInstance3D> Loose=new();
             public Mesh Undamaged;
+            public SunTile OriginalSun;
             public int[] Indices;
             public Rect2 Bounds;
             public Vector3 Center;
@@ -257,6 +258,7 @@ internal partial class Battle
             else clearance.Update(im);
         }
         void ReleaseShade(Site s){
+            sunDirty=true;
             foreach(var v in s.Points){
                 if(v.Y<5)continue;
                 int x=(int)((v.X-.98f*v.Y)*.5f);
@@ -272,6 +274,7 @@ internal partial class Battle
             UploadShade();
         }
         void RestoreDamage(){
+            sunDirty=true;
             Array.Clear(released);UploadShade();
             foreach(var s in sites.Values){
                 if(!Localized(s))continue;

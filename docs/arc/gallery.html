@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Farwater · Arc · Destruction study</title>
+<style>
+:root{color-scheme:dark;--night:#0c191f;--ivory:#f3eddf;--muted:#a3bbc0;--gold:#f2c683;--rule:#314850;--sea:#86cec4}
+*{box-sizing:border-box}
+body{max-width:1680px;margin:auto;background:var(--night);color:var(--ivory);padding:22px 3.5vw;font:15px/1.45 'Segoe UI',system-ui,sans-serif}
+header,.cap,footer,nav,.tools{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+header{border-bottom:1px solid var(--rule);margin:0 0 19px;padding-bottom:15px}
+h1{font:normal 32px/1.15 Georgia,serif;margin:5px 0 0}
+small,h2{font:600 11px 'Segoe UI',sans-serif;letter-spacing:.19em;color:var(--gold);text-transform:uppercase}
+a{color:var(--sea);text-decoration:none}a:hover{color:white}
+header a{color:var(--gold);border:1px solid #886f48;padding:11px 18px}
+main{display:grid;grid-template-columns:210px minmax(0,1fr);gap:26px}
+aside{border-right:1px solid var(--rule);padding-right:18px}h2{margin:3px 0 9px}
+nav{display:block;margin-bottom:19px}
+button{border:1px solid var(--rule);background:none;color:var(--muted);text-align:center;cursor:pointer;padding:8px 13px;font:600 14px 'Segoe UI',sans-serif}
+nav button{border:none;border-left:2px solid transparent;width:100%;display:flex;justify-content:space-between;padding:8px 9px;font-weight:500}
+nav b{font:13px monospace;align-self:center;color:var(--sea)}
+button[aria-pressed=true]{background:#213e46;color:var(--gold);border-color:var(--gold)}
+button:hover{color:white;background:#162f36}
+figure{position:relative;overflow:hidden;aspect-ratio:1366/768;margin:0;background:#050e12;--cut:35%}
+img,input{position:absolute;inset:0;width:100%;height:100%;display:block}
+#before{clip-path:inset(0 calc(100% - var(--cut)) 0 0)}
+i{position:absolute;top:0;bottom:0;left:var(--cut);width:2px;background:#ffdfa0;pointer-events:none;box-shadow:0 0 4px #0008}
+i:before{content:"↔";position:absolute;top:47%;left:-18px;border:1px solid var(--gold);background:var(--night);border-radius:50%;color:var(--gold);font:normal 22px/36px Georgia;text-align:center;width:36px}
+input{margin:0;cursor:ew-resize;opacity:0;touch-action:none}
+figure:focus-within{outline:2px solid var(--gold)}
+figure span{position:absolute;top:12px;background:#0a1720da;padding:6px 12px;font-size:11px;text-transform:uppercase;letter-spacing:.11em;font-weight:600}
+#left{left:12px}#right{right:12px}
+.cap{margin:14px 0;color:var(--muted);font-size:14px}
+.tools{justify-content:start;gap:6px}
+#info{margin:10px 0;color:var(--muted)}
+footer{border-top:1px solid var(--rule);margin-top:15px;padding:15px 0;font-size:14px}
+summary{color:var(--sea);cursor:pointer}pre{white-space:pre-wrap;color:var(--gold);font-size:14px}
+details{border-top:1px solid var(--rule);margin-top:14px;padding-top:12px}p{max-width:78ch}
+@media(min-width:1100px){main{grid-template-columns:210px minmax(0,1fr)}article{max-width:calc((100vh - 258px)*1.778 + 60px);min-width:calc(100% - 90px)}}
+@media(max-width:920px){main{display:flex;flex-direction:column-reverse;gap:12px}aside{border:0}nav button{display:inline-flex;gap:10px;width:auto}nav{margin-bottom:12px}body{padding:14px}h1{font-size:26px}header a{padding:8px 11px}}
+</style>
+</head>
+<body>
+<header><div><small>Farwater &nbsp; / &nbsp; Arc</small><h1 id="title">Bonded warehouse</h1></div>
+<a href="arc.mp4">▶ &nbsp; Watch the collapses</a></header>
+<main>
+<aside id="menu" aria-label="Scenes"></aside>
+<article>
+<figure>
+<img id="after" alt="">
+<img id="before" alt="">
+<i></i><span id="left"></span><span id="right"></span>
+<input type="range" min="0" max="100" step=".1" value="35" aria-label="Show more of the original image">
+</figure>
+<div class="cap"><div class="tools" id="phases"></div><span>Drag or use the arrow keys</span><a id="open" target="_blank" rel="noopener">Full size ↗</a></div>
+<p id="info"></p>
+</article>
+</main>
+<footer><span>Windows release &nbsp; · &nbsp; 1366 × 768 &nbsp; · &nbsp; In-game captures</span><a href="play.md">Play guide</a><a href="architecture.md">Build with wings</a><a href="results.md">Tests and costs</a></footer>
+<script>
+const sections=[
+ ['Support failure',[
+ ['bond','Bonded warehouse','Port Azure','Steel framing bridged the first opening. The second strike removed support on the adjoining wall and brought down the corner of the roof.'],
+ ['guild','Guild house','Bellhaven','A single low strike removed five supporting paths. The unsupported brickwork and timber above the opening came down with the roof edge.'],
+ ['caravan','Caravan house','Saffron Bay','A hit near the corner took out four supports. The upper floor and roof opened up while the opposite rooms stayed in place.']]],
+ ['Connected buildings',[
+ ['court','Saffron court','Saffron Bay','A long residence, a rotated tile-roofed wing and a square tower surround an open court.'],
+ ['academy',"Mariners’ college",'Bellhaven','A tall brick tower stands next to two intersecting roof lines. Each section has its own floor heights and rafters.'],
+ ['exchange','Freight exchange','Port Azure','The machine hall, loading depot and five-storey offices share a site. The exposed materials follow the section that was hit.']]],
+ ['Rendering',[
+ ['street','Distant detail','Bellhaven','The same overview with 28 damaged buildings. Zooming back in restores their full detail. Targeting always uses the original cut geometry.']]]
+];
+const modes=[
+ [['after','Settled','before','Intact'],['fall','Falling','before','Intact'],['after','Sunlight on','baked','Sunlight off']],
+ [['roof','Two hits','before','Intact'],['wall','One hit','before','Intact'],['impact','Impact','before','Intact']],
+ [['auto','Automatic detail','full','Full geometry']]
+];
+const el=id=>document.getElementById(id),range=document.querySelector('input');
+range.oninput=()=>document.querySelector('figure').style.setProperty('--cut',range.value+'%');
+function button(parent,label,fn){
+ const b=document.createElement('button');
+ b.textContent=label;
+ b.onclick=()=>{
+  for(const s of parent.querySelectorAll('button'))s.setAttribute('aria-pressed',s===b);
+  fn();
+ };
+ parent.append(b);
+ return b;
+}
+function choose(group,[id,name,era,note]){
+ el('title').textContent=name;
+ el('phases').replaceChildren();
+ modes[group].forEach(([after,right,before,left],i)=>{
+  const select=button(el('phases'),right,()=>{
+   el('left').textContent=left;
+   el('right').textContent=right;
+   el('before').src=id+'-'+before+'.webp';
+   el('after').src=el('open').href=id+'-'+after+'.webp';
+   el('before').alt=name+' · '+left;
+   el('after').alt=name+' · '+right;
+   el('info').textContent=era+'  ·  '+(before==='baked'?'Look at the exposed floor, broken wall edges and ground beside the rubble. Only the setting for breach sunlight changes.':note);
+   range.value=group===2?50:group===1?23:32;
+   range.oninput();
+  });
+  if(!i)select.click();
+ });
+}
+let first;
+sections.forEach(([heading,list],group)=>{
+ const h=document.createElement('h2');h.textContent=heading;
+ const nav=document.createElement('nav');el('menu').append(h,nav);
+ for(const row of list){
+  const b=button(nav,row[1],()=>{
+   for(const other of document.querySelectorAll('nav button'))other.setAttribute('aria-pressed',other===b);
+   choose(group,row);
+  });
+  first??=b;
+ }
+});
+first.click();
+</script>
+</body>
+</html>

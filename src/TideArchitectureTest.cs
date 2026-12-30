@@ -69,6 +69,23 @@ internal partial class Battle
             }
             if(trialPhase==15){
                 if(view)Capture(key+"-after");
+                if(!On(Option.BreachLight)||sunDirty)throw new InvalidOperationException("Sun map pending");
+                int open=0,terrain=0;
+                for(int i=0;i<heightsRG.Length;i+=2){
+                    if(heightsRG[i]<=heightsRG[i+1]+3)continue;
+                    open++;
+                    if(heightsRG[i+1]<2)terrain++;
+                }
+                GD.Print($"Sun {key} {open} deeper rays, {terrain} newly open to ground");
+                if(open<12)throw new InvalidOperationException("Shadow unchanged");
+                if(view){paused=true;Change((int)Option.BreachLight);}
+            }
+            if(trialPhase==19){
+                if(view){
+                    Capture(key+"-baked");
+                    Change((int)Option.BreachLight);
+                    paused=false;
+                }
                 if(site.Loose.Count!=0||port.Walls[trialId].Falling.Count!=0)throw new InvalidOperationException("Live motion after settling");
                 var remain=port.Walls[trialId];int saved=age;
                 if(!view){
@@ -76,6 +93,8 @@ internal partial class Battle
                     if(port.Walls[trialId]!=remain||sites[trialId].Loose.Count!=0)throw new InvalidOperationException("Collapse replay");
                 }
                 Hotkey(Key.L);
+                UpdateSun();
+                if(stone.GetShaderParameter("live_sun").AsBool())throw new InvalidOperationException("Lighting after repair");
                 if(port.Walls.Count!=0||sites[trialId].Model.Mesh!=sites[trialId].Undamaged)throw new InvalidOperationException("Repair");
                 trialIndex++;trialPhase=0;return;
             }
@@ -106,6 +125,7 @@ internal partial class Battle
         void StreetBenchmark(){
             if(frame==1){
                 Switch(1,true);hidden=true;selected=100;
+                if(args.Contains("--legacy-street"))plots=plots.Where(id=>Plans[id].Wings==null).ToArray();
             }
             if(frame<=plots.Length){
                 if(!args.Contains("--peace")){

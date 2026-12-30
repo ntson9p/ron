@@ -170,6 +170,7 @@ internal partial class Battle
             }
             PlantTrees(reader);
             LoadPlans(reader);
+            LoadSun(reader);
             if(port.Fleet.Count==0){
                 for(int j=0;j<3;j++){
                     var origin=Local(P(berth[j]));
@@ -326,6 +327,7 @@ internal partial class Battle
             if(FleetAction)AdvanceAir(dt);
         }
         void DrawScene(){
+            UpdateSun();
             DrawRuins();
             var t=port.Clock;
             sea.SetShaderParameter("clock",t);stone.SetShaderParameter("clock",t);

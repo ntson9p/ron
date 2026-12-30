@@ -201,8 +201,8 @@ internal partial class Battle
                 Click(w-358,h-32);Verify(panel,"graphics button");
                 for(int i=0;i<settings.Length;i++){
                     bool initial=settings[i];
-                    Click(w/2,h/2-244+i*44);Verify(settings[i]!=initial,labels[i]+" toggle");
-                    Click(w/2,h/2-244+i*44);Verify(settings[i]==initial,labels[i]+" restore");
+                    Click(w/2,h/2-244+i*41);Verify(settings[i]!=initial,labels[i]+" toggle");
+                    Click(w/2,h/2-244+i*41);Verify(settings[i]==initial,labels[i]+" restore");
                 }
                 Click(w/2-124,h/2+298);Verify(economy&&!colorPass.Visible&&!depthPass.Visible,"economy preset");
             }

@@ -1,4 +1,14 @@
-# Farwater · Atlas
+# Farwater · Arc
+
+Run **build/arc/Farwater.exe** or extract **build/Farwater-Arc-Windows-x64.zip**. Press **Y** to frame the first multi-wing building with a warship selected. Right-click near a corner, let the dust clear and aim at an adjacent support. Use **1**, **2** and **3** to switch cities. **L** repairs the current city.
+
+![Bonded warehouse after two low corner strikes](docs/arc/bond-after.png)
+
+[Compare scenes](docs/arc/gallery.html) · [Watch support failures](docs/arc/arc.mp4) · [Play guide](docs/arc/play.md) · [Build with wings](docs/arc/architecture.md) · [Performance and tests](docs/arc/results.md)
+
+The three cities contain 71 catalog properties across 16 designs. Each property supports independent local damage. Two additional modern landmarks have custom interiors. The graphics panel under **G** includes **Breach sunlight**, which updates direct sunlight on exposed floors, walls and terrain. **Home** shows the distant geometry. Close views and inspection use the detailed mesh.
+
+## Earlier release · Atlas
 
 Launch **build/atlas/Farwater.exe** or extract **build/Farwater-Atlas-Windows-x64.zip**. Press **Y** to visit a generated building with a warship selected. Right-click a wall or roof. Use **1**, **2** or **3** to switch ports and **L** to repair the city.
 

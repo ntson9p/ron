@@ -1,5 +1,6 @@
 shader_type spatial;
 render_mode unshaded,cull_disabled;
+#include "res://assets/tide/sun.gdshaderinc"
 uniform sampler2D atlas:source_color,filter_linear_mipmap,repeat_disable;
 uniform sampler2D lightmap:filter_linear,repeat_disable;
 uniform sampler2D noise_tex:filter_linear_mipmap,repeat_enable;
@@ -84,6 +85,11 @@ void fragment(){
     vec3 sun=normalize(vec3(.98,1.,-.185));
     vec3 eye=normalize(INV_VIEW_MATRIX[2].xyz);
     vec2 baked=texture(lightmap,UV).rg;
+    vec2 pass_sun=vec2(0.);
+    if(live_sun && !breaking && !moving){
+        pass_sun=ray_sun(pos+normal*.34);
+        baked.r=mix(baked.r,pass_sun.y,abs(pass_sun.y-pass_sun.x));
+    }
     if(moving)baked=vec2(1.,.94);
     float lit=max(0.,dot(normal,sun))*baked.r;
     float sky=baked.g;
@@ -168,6 +174,20 @@ void fragment(){
             float key=clamp(dot(normal,sun)*.96+normal.y*.26,0.,1.);
             float exposure=k>203.?.64:.29+.34*burn;
             color=paint*exposure*(.54+key+.47*grit+.24*crust);
+            if(live_sun){
+                float beam=pass_sun.y*max(0.,dot(normal,sun));
+                float ambient_open=pass_sun.y*(1.-pass_sun.x);
+                // Indirect skylight near the torn edge keeps partitions
+                // readable even on the side facing away from the sun.
+                vec2 pixel=(pos.xz+vec2(-.98,.185)*pos.y+vec2(160.5,48.5))/1536.;
+                vec2 over=texture(sun_height,pixel).rg*204.;
+                float opening=smoothstep(1.,10.,over.r-over.g);
+                float bounce=opening*(1.-smoothstep(1.,24.,over.g-pos.y));
+                vec3 ash=vec3(.058,.052,.044)*(.81+.61*grit);
+                color=color*(.84+.29*pass_sun.y)+ash*(.52+ambient_open)
+                    +(paint+.044)*vec3(1.02,.89,.68)*(.2*ambient_open+.95*beam)
+                    +vec3(.118,.131,.145)*bounce*(.72+.35*normal.y+.22*grit);
+            }
             if(k==204.)color+=vec3(.084,.067,.038)*smoothstep(.21,.47,grit);
         }else{
             float soot=smoothstep(.05,.67,burn+burn*(crust*.82+grit*.57));

@@ -1,5 +1,6 @@
 shader_type spatial;
 render_mode unshaded,cull_disabled;
+#include "res://assets/tide/sun.gdshaderinc"
 uniform sampler2D atlas:source_color,filter_linear_mipmap,repeat_disable;
 uniform sampler2D irradiance:filter_linear,repeat_disable;
 uniform sampler2D cleared:filter_linear,repeat_disable;
@@ -106,6 +107,11 @@ void fragment(){
     vec2 uv=world*vec2(1./1344.,.556361/756.);
     vec2 l=texture(irradiance,uv).rg;
     l.r=mix(l.r,1.,texture(cleared,uv).r*.91);
+    if(live_sun){
+        vec2 pass=ray_sun(vec3(world.x,0.,world.y));
+        l.r=mix(l.r,pass.y,abs(pass.y-pass.x));
+        l.g=mix(l.g,max(.74,l.g),max(0.,pass.y-pass.x)*.7);
+    }
     float fade=smoothstep(-.001,.01,min(min(uv.x,uv.y),min(1.-uv.x,1.-uv.y)));
     c*=mix(vec3(1.),mix(vec3(.481,.532,.63),vec3(1.),l.r)*mix(.42,1.,l.g),fade);
     float intensity=blast_light.w*max(0.,1.-distance(vec3(world.x,0.,world.y),blast_light.xyz)/188.);
